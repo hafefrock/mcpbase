@@ -169,6 +169,18 @@ class AndroidScreenControlBridge(
 
   override fun isServiceConnected(): Boolean = McpAccessibilityService.currentService() != null
 
+  @Suppress("DEPRECATION")
+  private fun isBankApp(packageName: String?): Boolean {
+    if (packageName.isNullOrBlank()) return false
+    val label =
+      runCatching {
+          val pm = appContext.packageManager
+          pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+        }
+        .getOrNull()
+    return SensitiveScreenGuard.isBankPackage(packageName, label)
+  }
+
   override suspend fun readScreen(maxNodes: Int): ScreenReadResult =
     withContext(Dispatchers.Main) {
       val service =
@@ -177,6 +189,9 @@ class AndroidScreenControlBridge(
       val root =
         service.rootInActiveWindow
           ?: return@withContext ScreenReadResult.Err("Tidak ada jendela aktif yang dapat dibaca.")
+      if (isBankApp(root.packageName?.toString())) {
+        return@withContext ScreenReadResult.Err(SensitiveScreenGuard.BANK_MESSAGE)
+      }
 
       val nodes = mutableListOf<ScreenNodeInfo>()
       var truncated = false
@@ -188,8 +203,19 @@ class AndroidScreenControlBridge(
           truncated = true
           return
         }
-        val text = node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-        val desc = node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        val isPassword = SensitiveScreenGuard.isPasswordNode(node)
+        val text =
+          if (isPassword) {
+            SensitiveScreenGuard.PASSWORD_MASK
+          } else {
+            node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+          }
+        val desc =
+          if (isPassword) {
+            null
+          } else {
+            node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+          }
         val viewId = node.viewIdResourceName?.trim()?.takeIf { it.isNotEmpty() }
         val interactive = node.isClickable || node.isEditable || node.isScrollable
 
@@ -228,6 +254,9 @@ class AndroidScreenControlBridge(
       val service =
         McpAccessibilityService.currentService()
           ?: return@withContext ScreenActionResult.Err(NOT_CONNECTED_MESSAGE)
+      if (isBankApp(service.rootInActiveWindow?.packageName?.toString())) {
+        return@withContext ScreenActionResult.Err(SensitiveScreenGuard.BANK_MESSAGE)
+      }
 
       if (x != null && y != null) {
         val ok = service.performTapGesture(x, y)
@@ -272,6 +301,9 @@ class AndroidScreenControlBridge(
       val root =
         service.rootInActiveWindow
           ?: return@withContext ScreenActionResult.Err("Tidak ada jendela aktif.")
+      if (isBankApp(root.packageName?.toString())) {
+        return@withContext ScreenActionResult.Err(SensitiveScreenGuard.BANK_MESSAGE)
+      }
 
       val editableNode =
         if (!target.isNullOrBlank()) {
@@ -288,6 +320,9 @@ class AndroidScreenControlBridge(
           ?: return@withContext ScreenActionResult.Err(
             "Tidak ada kolom input teks yang ditemukan di layar."
           )
+      if (SensitiveScreenGuard.isPasswordNode(editableNode)) {
+        return@withContext ScreenActionResult.Err(SensitiveScreenGuard.PASSWORD_INPUT_MESSAGE)
+      }
 
       editableNode.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
       val args =
@@ -313,6 +348,9 @@ class AndroidScreenControlBridge(
       }
 
       val root = service.rootInActiveWindow
+      if (isBankApp(root?.packageName?.toString())) {
+        return@withContext ScreenActionResult.Err(SensitiveScreenGuard.BANK_MESSAGE)
+      }
       if (root != null && (normalized == "down" || normalized == "up")) {
         val scrollable = findFirstScrollableNode(root)
         val action =
@@ -367,6 +405,9 @@ class AndroidScreenControlBridge(
 
       // First try direct package name
       pm.getLaunchIntentForPackage(query)?.let { directIntent ->
+        if (isBankApp(query)) {
+          return@withContext ScreenActionResult.Err(SensitiveScreenGuard.BANK_MESSAGE)
+        }
         directIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         appContext.startActivity(directIntent)
         return@withContext ScreenActionResult.Ok("Membuka aplikasi '$query'.")
@@ -401,6 +442,9 @@ class AndroidScreenControlBridge(
       }
 
       val targetPkg = partial.activityInfo.packageName
+      if (SensitiveScreenGuard.isBankPackage(targetPkg, partial.loadLabel(pm).toString())) {
+        return@withContext ScreenActionResult.Err(SensitiveScreenGuard.BANK_MESSAGE)
+      }
       val launchIntent =
         pm.getLaunchIntentForPackage(targetPkg)?.apply {
           addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
