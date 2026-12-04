@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,11 +27,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.PowerSettingsNew
@@ -208,7 +207,7 @@ fun BerandaScreen(
       false
     }
 
-  Box(
+  BoxWithConstraints(
     modifier =
       Modifier.fillMaxSize().themeAtmosphereBackground(
         theme = theme,
@@ -218,12 +217,13 @@ fun BerandaScreen(
       ),
     contentAlignment = Alignment.Center,
   ) {
+    // Layar awal tidak boleh bisa digulir: pada layar pendek, ukuran dan jarak dikecilkan.
+    val compact = maxHeight < 700.dp
     Column(
       modifier =
         Modifier.fillMaxSize()
           .widthIn(max = 560.dp)
-          .verticalScroll(rememberScrollState())
-          .padding(horizontal = 24.dp, vertical = 20.dp),
+          .padding(horizontal = 24.dp, vertical = if (compact) 8.dp else 20.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -250,7 +250,7 @@ fun BerandaScreen(
           )
       }
 
-      Spacer(modifier = Modifier.height(24.dp))
+      Spacer(modifier = Modifier.height(if (compact) 8.dp else 24.dp))
 
       Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -263,7 +263,7 @@ fun BerandaScreen(
               shape = CircleShape,
               color = powerFill,
               border = BorderStroke(1.5.dp, powerBorder),
-              modifier = Modifier.size(180.dp).testTag("power_toggle_button"),
+              modifier = Modifier.size(if (compact) 128.dp else 180.dp).testTag("power_toggle_button"),
             ) {
               Box(contentAlignment = Alignment.Center) {
                 Icon(
@@ -279,7 +279,7 @@ fun BerandaScreen(
             Box(
               contentAlignment = Alignment.Center,
               modifier =
-                Modifier.size(214.dp).cyberReticleFrame(
+                Modifier.size(if (compact) 160.dp else 214.dp).cyberReticleFrame(
                   enabled = true,
                   primaryColor = powerBorder,
                   secondaryColor = colorScheme.secondary,
@@ -292,7 +292,7 @@ fun BerandaScreen(
                 shape = CutCornerShape(42.dp),
                 color = powerFill,
                 border = BorderStroke(2.dp, powerBorder),
-                modifier = Modifier.size(164.dp).testTag("power_toggle_button"),
+                modifier = Modifier.size(if (compact) 120.dp else 164.dp).testTag("power_toggle_button"),
               ) {
                 Box(contentAlignment = Alignment.Center) {
                   Icon(
@@ -311,7 +311,9 @@ fun BerandaScreen(
               shape = RoundedCornerShape(3.dp),
               color = powerFill,
               border = BorderStroke(1.5.dp, powerBorder),
-              modifier = Modifier.width(216.dp).height(164.dp).testTag("power_toggle_button"),
+              modifier = Modifier.width(if (compact) 190.dp else 216.dp)
+                .height(if (compact) 120.dp else 164.dp)
+                .testTag("power_toggle_button"),
             ) {
               Column(
                 modifier = Modifier.fillMaxSize(),
@@ -371,7 +373,7 @@ fun BerandaScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(if (compact) 14.dp else 28.dp))
 
         val formattedStatusTitle =
           when (theme) {
@@ -418,7 +420,7 @@ fun BerandaScreen(
           modifier = Modifier.testTag("beranda_subtitle_text"),
         )
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(if (compact) 14.dp else 28.dp))
 
         val pillShape = CyberShapes.pill(theme)
         Row(
