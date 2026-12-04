@@ -95,12 +95,10 @@ fun PengaturanScreen(
     modifier = Modifier.fillMaxSize().themeAtmosphereBackground(theme = theme, colorScheme = colorScheme),
     contentAlignment = Alignment.TopCenter,
   ) {
-    LazyColumn(
-      modifier = Modifier.fillMaxSize().widthIn(max = 600.dp),
-      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
-      verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-      item(key = "header") {
+    Column(modifier = Modifier.fillMaxSize().widthIn(max = 600.dp)) {
+      Box(
+        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 12.dp),
+      ) {
         val headerTitle = stringResource(R.string.pengaturan_title)
         Text(
           text =
@@ -122,259 +120,266 @@ fun PengaturanScreen(
         )
       }
 
-      item(key = "section_appearance") {
-        SettingsSection(title = stringResource(R.string.pengaturan_section_appearance)) {
-          Box {
-            SettingsRow(
-              title = stringResource(R.string.pengaturan_theme_label),
-              trailingText = uiState.selectedTheme.displayName,
-              trailingColor = colorScheme.primary,
-              tag = "settings_theme_row",
-              onClick = { themeMenuExpanded = true },
-            )
-            DropdownMenu(
-              expanded = themeMenuExpanded,
-              onDismissRequest = { themeMenuExpanded = false },
-              modifier = Modifier.background(colorScheme.surfaceContainerHigh),
-            ) {
-              AppTheme.entries.forEach { option ->
-                DropdownMenuItem(
-                  text = {
-                    Text(
-                      text = option.displayName,
-                      color =
-                        if (option == uiState.selectedTheme) {
-                          colorScheme.primary
-                        } else {
-                          colorScheme.onSurface
-                        },
-                    )
-                  },
-                  onClick = {
-                    themeMenuExpanded = false
-                    onSelectTheme(option)
-                  },
-                  modifier = Modifier.testTag("theme_option_${option.id}"),
-                )
+      LazyColumn(
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+      ) {
+
+        item(key = "section_appearance") {
+          SettingsSection(title = stringResource(R.string.pengaturan_section_appearance)) {
+            Box {
+              SettingsRow(
+                title = stringResource(R.string.pengaturan_theme_label),
+                trailingText = uiState.selectedTheme.displayName,
+                trailingColor = colorScheme.primary,
+                tag = "settings_theme_row",
+                onClick = { themeMenuExpanded = true },
+              )
+              DropdownMenu(
+                expanded = themeMenuExpanded,
+                onDismissRequest = { themeMenuExpanded = false },
+                modifier = Modifier.background(colorScheme.surfaceContainerHigh),
+              ) {
+                AppTheme.entries.forEach { option ->
+                  DropdownMenuItem(
+                    text = {
+                      Text(
+                        text = option.displayName,
+                        color =
+                          if (option == uiState.selectedTheme) {
+                            colorScheme.primary
+                          } else {
+                            colorScheme.onSurface
+                          },
+                      )
+                    },
+                    onClick = {
+                      themeMenuExpanded = false
+                      onSelectTheme(option)
+                    },
+                    modifier = Modifier.testTag("theme_option_${option.id}"),
+                  )
+                }
               }
             }
           }
         }
-      }
 
-      item(key = "section_tunnel") {
-        SettingsSection(title = stringResource(R.string.pengaturan_section_tunnel)) {
-          Box {
-            SettingsRow(
-              title = stringResource(R.string.pengaturan_provider_label),
-              trailingText = uiState.selectedTunnelDisplayName,
-              tag = "settings_tunnel_provider_row",
-              onClick = { providerMenuExpanded = true },
-            )
-            DropdownMenu(
-              expanded = providerMenuExpanded,
-              onDismissRequest = { providerMenuExpanded = false },
-              modifier = Modifier.background(colorScheme.surfaceContainerHigh),
-            ) {
-              uiState.tunnelProviders.forEach { option ->
-                DropdownMenuItem(
-                  text = {
-                    Text(
-                      text = option.displayName,
-                      color =
-                        if (option.id == uiState.selectedTunnelId) {
-                          colorScheme.primary
-                        } else {
-                          colorScheme.onSurface
-                        },
-                    )
-                  },
-                  onClick = {
-                    providerMenuExpanded = false
-                    onSelectTunnelProvider(option.id)
-                  },
-                  modifier = Modifier.testTag("tunnel_option_${option.id}"),
-                )
+        item(key = "section_tunnel") {
+          SettingsSection(title = stringResource(R.string.pengaturan_section_tunnel)) {
+            Box {
+              SettingsRow(
+                title = stringResource(R.string.pengaturan_provider_label),
+                trailingText = uiState.selectedTunnelDisplayName,
+                tag = "settings_tunnel_provider_row",
+                onClick = { providerMenuExpanded = true },
+              )
+              DropdownMenu(
+                expanded = providerMenuExpanded,
+                onDismissRequest = { providerMenuExpanded = false },
+                modifier = Modifier.background(colorScheme.surfaceContainerHigh),
+              ) {
+                uiState.tunnelProviders.forEach { option ->
+                  DropdownMenuItem(
+                    text = {
+                      Text(
+                        text = option.displayName,
+                        color =
+                          if (option.id == uiState.selectedTunnelId) {
+                            colorScheme.primary
+                          } else {
+                            colorScheme.onSurface
+                          },
+                      )
+                    },
+                    onClick = {
+                      providerMenuExpanded = false
+                      onSelectTunnelProvider(option.id)
+                    },
+                    modifier = Modifier.testTag("tunnel_option_${option.id}"),
+                  )
+                }
               }
             }
-          }
 
-          if (uiState.selectedTunnelId == ManualTunnelProvider.ID) {
+            if (uiState.selectedTunnelId == ManualTunnelProvider.ID) {
+              HorizontalDivider(
+                color = colorScheme.outline,
+                modifier = Modifier.padding(horizontal = 16.dp),
+              )
+              SettingsRow(
+                title = stringResource(R.string.pengaturan_manual_url_label),
+                trailingText =
+                  uiState.manualTunnelUrl.ifBlank {
+                    stringResource(R.string.pengaturan_manual_url_unset)
+                  },
+                tag = "settings_manual_url_row",
+                onClick = { showManualUrlDialog = true },
+              )
+            }
+
             HorizontalDivider(
               color = colorScheme.outline,
               modifier = Modifier.padding(horizontal = 16.dp),
             )
             SettingsRow(
-              title = stringResource(R.string.pengaturan_manual_url_label),
-              trailingText =
-                uiState.manualTunnelUrl.ifBlank {
-                  stringResource(R.string.pengaturan_manual_url_unset)
-                },
-              tag = "settings_manual_url_row",
-              onClick = { showManualUrlDialog = true },
+              title = stringResource(R.string.pengaturan_status_label),
+              trailingText = tunnelStatusText,
+              trailingColor = tunnelStatusColor,
+              tag = "settings_tunnel_status_row",
+            )
+            HorizontalDivider(
+              color = colorScheme.outline,
+              modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            SettingsRow(
+              title = stringResource(R.string.pengaturan_reset_ssh_key),
+              tag = "settings_reset_ssh_key_row",
+              onClick = { showResetSshKeyDialog = true },
             )
           }
-
-          HorizontalDivider(
-            color = colorScheme.outline,
-            modifier = Modifier.padding(horizontal = 16.dp),
-          )
-          SettingsRow(
-            title = stringResource(R.string.pengaturan_status_label),
-            trailingText = tunnelStatusText,
-            trailingColor = tunnelStatusColor,
-            tag = "settings_tunnel_status_row",
-          )
-          HorizontalDivider(
-            color = colorScheme.outline,
-            modifier = Modifier.padding(horizontal = 16.dp),
-          )
-          SettingsRow(
-            title = stringResource(R.string.pengaturan_reset_ssh_key),
-            tag = "settings_reset_ssh_key_row",
-            onClick = { showResetSshKeyDialog = true },
-          )
         }
-      }
 
-      item(key = "section_security") {
-        SettingsSection(title = stringResource(R.string.pengaturan_section_security)) {
-          SettingsRow(
-            title = stringResource(R.string.pengaturan_token_label),
-            trailingText =
-              stringResource(R.string.pengaturan_token_copy_format, uiState.maskedToken),
-            trailingMonospace = true,
-            tag = "settings_token_copy_row",
-            onClick = onCopyToken,
-          )
-          HorizontalDivider(
-            color = colorScheme.outline,
-            modifier = Modifier.padding(horizontal = 16.dp),
-          )
-          SettingsRow(
-            title = stringResource(R.string.pengaturan_regenerate_token),
-            tag = "settings_regenerate_token_row",
-            onClick = { showRegenerateDialog = true },
-          )
+        item(key = "section_security") {
+          SettingsSection(title = stringResource(R.string.pengaturan_section_security)) {
+            SettingsRow(
+              title = stringResource(R.string.pengaturan_token_label),
+              trailingText =
+                stringResource(R.string.pengaturan_token_copy_format, uiState.maskedToken),
+              trailingMonospace = true,
+              tag = "settings_token_copy_row",
+              onClick = onCopyToken,
+            )
+            HorizontalDivider(
+              color = colorScheme.outline,
+              modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            SettingsRow(
+              title = stringResource(R.string.pengaturan_regenerate_token),
+              tag = "settings_regenerate_token_row",
+              onClick = { showRegenerateDialog = true },
+            )
+          }
         }
-      }
 
-      item(key = "section_system_access") {
-        val perms = uiState.specialPermissions
-        val activeLabel = stringResource(R.string.pengaturan_perm_granted)
-        val missingLabel = stringResource(R.string.pengaturan_perm_missing)
-        SettingsSection(title = stringResource(R.string.pengaturan_section_system)) {
-          SettingsRow(
-            title = stringResource(R.string.pengaturan_perm_accessibility),
-            trailingText = if (perms.accessibilityEnabled) activeLabel else missingLabel,
-            trailingColor =
-              if (perms.accessibilityEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
-            tag = "settings_perm_accessibility_row",
-            onClick = onOpenAccessibilitySettings,
-          )
-          HorizontalDivider(
-            color = colorScheme.outline,
-            modifier = Modifier.padding(horizontal = 16.dp),
-          )
-          SettingsRow(
-            title = stringResource(R.string.pengaturan_perm_all_files),
-            trailingText = if (perms.allFilesGranted) activeLabel else missingLabel,
-            trailingColor =
-              if (perms.allFilesGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
-            tag = "settings_perm_all_files_row",
-            onClick = onOpenAllFilesSettings,
-          )
-          HorizontalDivider(
-            color = colorScheme.outline,
-            modifier = Modifier.padding(horizontal = 16.dp),
-          )
-          SettingsRow(
-            title = stringResource(R.string.pengaturan_perm_usage_stats),
-            trailingText = if (perms.usageStatsGranted) activeLabel else missingLabel,
-            trailingColor =
-              if (perms.usageStatsGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
-            tag = "settings_perm_usage_stats_row",
-            onClick = onOpenUsageStatsSettings,
-          )
-          HorizontalDivider(
-            color = colorScheme.outline,
-            modifier = Modifier.padding(horizontal = 16.dp),
-          )
-          SettingsRow(
-            title = stringResource(R.string.pengaturan_perm_write_settings),
-            trailingText = if (perms.writeSettingsGranted) activeLabel else missingLabel,
-            trailingColor =
-              if (perms.writeSettingsGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
-            tag = "settings_perm_write_settings_row",
-            onClick = onOpenWriteSettings,
-          )
-          HorizontalDivider(
-            color = colorScheme.outline,
-            modifier = Modifier.padding(horizontal = 16.dp),
-          )
-          val notInstalledLabel = stringResource(R.string.pengaturan_perm_not_installed)
-          SettingsRow(
-            title = stringResource(R.string.pengaturan_perm_termux),
-            trailingText =
-              when {
-                !perms.termuxInstalled -> notInstalledLabel
-                perms.termuxPermissionGranted -> activeLabel
-                else -> missingLabel
-              },
-            trailingColor =
-              if (perms.termuxInstalled && perms.termuxPermissionGranted) {
-                colorScheme.primary
-              } else {
-                colorScheme.onSurfaceVariant
-              },
-            tag = "settings_perm_termux_row",
-            onClick = onRequestTermuxPermission,
-          )
-          HorizontalDivider(
-            color = colorScheme.outline,
-            modifier = Modifier.padding(horizontal = 16.dp),
-          )
-          val batteryOptimizedLabel = stringResource(R.string.pengaturan_perm_battery_optimized)
-          SettingsRow(
-            title = stringResource(R.string.pengaturan_perm_battery_unrestricted),
-            trailingText = if (perms.batteryUnrestricted) activeLabel else batteryOptimizedLabel,
-            trailingColor =
-              if (perms.batteryUnrestricted) colorScheme.primary else colorScheme.onSurfaceVariant,
-            tag = "settings_perm_battery_row",
-            onClick = onOpenBatteryOptimizationSettings,
-          )
+        item(key = "section_system_access") {
+          val perms = uiState.specialPermissions
+          val activeLabel = stringResource(R.string.pengaturan_perm_granted)
+          val missingLabel = stringResource(R.string.pengaturan_perm_missing)
+          SettingsSection(title = stringResource(R.string.pengaturan_section_system)) {
+            SettingsRow(
+              title = stringResource(R.string.pengaturan_perm_accessibility),
+              trailingText = if (perms.accessibilityEnabled) activeLabel else missingLabel,
+              trailingColor =
+                if (perms.accessibilityEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+              tag = "settings_perm_accessibility_row",
+              onClick = onOpenAccessibilitySettings,
+            )
+            HorizontalDivider(
+              color = colorScheme.outline,
+              modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            SettingsRow(
+              title = stringResource(R.string.pengaturan_perm_all_files),
+              trailingText = if (perms.allFilesGranted) activeLabel else missingLabel,
+              trailingColor =
+                if (perms.allFilesGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
+              tag = "settings_perm_all_files_row",
+              onClick = onOpenAllFilesSettings,
+            )
+            HorizontalDivider(
+              color = colorScheme.outline,
+              modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            SettingsRow(
+              title = stringResource(R.string.pengaturan_perm_usage_stats),
+              trailingText = if (perms.usageStatsGranted) activeLabel else missingLabel,
+              trailingColor =
+                if (perms.usageStatsGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
+              tag = "settings_perm_usage_stats_row",
+              onClick = onOpenUsageStatsSettings,
+            )
+            HorizontalDivider(
+              color = colorScheme.outline,
+              modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            SettingsRow(
+              title = stringResource(R.string.pengaturan_perm_write_settings),
+              trailingText = if (perms.writeSettingsGranted) activeLabel else missingLabel,
+              trailingColor =
+                if (perms.writeSettingsGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
+              tag = "settings_perm_write_settings_row",
+              onClick = onOpenWriteSettings,
+            )
+            HorizontalDivider(
+              color = colorScheme.outline,
+              modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            val notInstalledLabel = stringResource(R.string.pengaturan_perm_not_installed)
+            SettingsRow(
+              title = stringResource(R.string.pengaturan_perm_termux),
+              trailingText =
+                when {
+                  !perms.termuxInstalled -> notInstalledLabel
+                  perms.termuxPermissionGranted -> activeLabel
+                  else -> missingLabel
+                },
+              trailingColor =
+                if (perms.termuxInstalled && perms.termuxPermissionGranted) {
+                  colorScheme.primary
+                } else {
+                  colorScheme.onSurfaceVariant
+                },
+              tag = "settings_perm_termux_row",
+              onClick = onRequestTermuxPermission,
+            )
+            HorizontalDivider(
+              color = colorScheme.outline,
+              modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            val batteryOptimizedLabel = stringResource(R.string.pengaturan_perm_battery_optimized)
+            SettingsRow(
+              title = stringResource(R.string.pengaturan_perm_battery_unrestricted),
+              trailingText = if (perms.batteryUnrestricted) activeLabel else batteryOptimizedLabel,
+              trailingColor =
+                if (perms.batteryUnrestricted) colorScheme.primary else colorScheme.onSurfaceVariant,
+              tag = "settings_perm_battery_row",
+              onClick = onOpenBatteryOptimizationSettings,
+            )
+          }
         }
-      }
 
-      item(key = "section_advanced") {
-        SettingsSection(title = stringResource(R.string.pengaturan_section_advanced)) {
-          SettingsSwitchRow(
-            title = stringResource(R.string.pengaturan_wakelock_title),
-            subtitle = stringResource(R.string.pengaturan_wakelock_subtitle),
-            checked = uiState.wakeLockEnabled,
-            onCheckedChange = onToggleWakeLock,
-            tag = "settings_wakelock_switch",
-          )
-          HorizontalDivider(
-            color = colorScheme.outline,
-            modifier = Modifier.padding(horizontal = 16.dp),
-          )
-          SettingsRow(
-            title = stringResource(R.string.pengaturan_request_log),
-            trailingText = stringResource(R.string.pengaturan_view_action),
-            tag = "settings_request_log_row",
-            onClick = onOpenRequestLogs,
-          )
-          HorizontalDivider(
-            color = colorScheme.outline,
-            modifier = Modifier.padding(horizontal = 16.dp),
-          )
-          SettingsRow(
-            title = stringResource(R.string.pengaturan_server_port),
-            trailingText = uiState.serverState.port.toString(),
-            trailingMonospace = true,
-            tag = "settings_server_port_row",
-          )
+        item(key = "section_advanced") {
+          SettingsSection(title = stringResource(R.string.pengaturan_section_advanced)) {
+            SettingsSwitchRow(
+              title = stringResource(R.string.pengaturan_wakelock_title),
+              subtitle = stringResource(R.string.pengaturan_wakelock_subtitle),
+              checked = uiState.wakeLockEnabled,
+              onCheckedChange = onToggleWakeLock,
+              tag = "settings_wakelock_switch",
+            )
+            HorizontalDivider(
+              color = colorScheme.outline,
+              modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            SettingsRow(
+              title = stringResource(R.string.pengaturan_request_log),
+              trailingText = stringResource(R.string.pengaturan_view_action),
+              tag = "settings_request_log_row",
+              onClick = onOpenRequestLogs,
+            )
+            HorizontalDivider(
+              color = colorScheme.outline,
+              modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            SettingsRow(
+              title = stringResource(R.string.pengaturan_server_port),
+              trailingText = uiState.serverState.port.toString(),
+              trailingMonospace = true,
+              tag = "settings_server_port_row",
+            )
+          }
         }
       }
     }

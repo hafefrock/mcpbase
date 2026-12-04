@@ -62,144 +62,147 @@ fun AplikasiScreen(
     modifier = Modifier.fillMaxSize().themeAtmosphereBackground(theme = theme, colorScheme = colorScheme),
     contentAlignment = Alignment.TopCenter,
   ) {
-    LazyColumn(
-      modifier = Modifier.fillMaxSize().widthIn(max = 600.dp),
-      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
-      verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-      item(key = "header") {
-        Column {
-          val headerTitle = stringResource(R.string.aplikasi_title)
-          Text(
-            text =
-              when (theme) {
-                AppTheme.DEFAULT -> headerTitle
-                AppTheme.CYBERPUNK -> "// ${headerTitle.uppercase()}"
-                AppTheme.HACKER -> "# ${headerTitle.lowercase()}"
-              },
-            style =
-              if (isStylized) {
-                MaterialTheme.typography.headlineMedium.copy(
-                  fontFamily = JetBrainsMonoFontFamily,
-                  letterSpacing = if (isCyberpunk) 1.4.sp else 0.8.sp,
-                )
-              } else {
-                MaterialTheme.typography.headlineMedium
-              },
-            color = if (isStylized) colorScheme.primary else colorScheme.onSurface,
-          )
-          Spacer(modifier = Modifier.height(6.dp))
-          val subtitle = stringResource(R.string.aplikasi_subtitle)
-          Text(
-            text =
-              when (theme) {
-                AppTheme.DEFAULT -> subtitle
-                AppTheme.CYBERPUNK -> "> $subtitle"
-                AppTheme.HACKER -> "$ $subtitle"
-              },
-            style =
-              if (isHacker) {
-                MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily)
-              } else {
-                MaterialTheme.typography.bodyMedium
-              },
-            color = colorScheme.onSurfaceVariant,
-          )
-        }
+    Column(modifier = Modifier.fillMaxSize().widthIn(max = 600.dp)) {
+      Column(
+        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 12.dp),
+      ) {
+        val headerTitle = stringResource(R.string.aplikasi_title)
+        Text(
+          text =
+            when (theme) {
+              AppTheme.DEFAULT -> headerTitle
+              AppTheme.CYBERPUNK -> "// ${headerTitle.uppercase()}"
+              AppTheme.HACKER -> "# ${headerTitle.lowercase()}"
+            },
+          style =
+            if (isStylized) {
+              MaterialTheme.typography.headlineMedium.copy(
+                fontFamily = JetBrainsMonoFontFamily,
+                letterSpacing = if (isCyberpunk) 1.4.sp else 0.8.sp,
+              )
+            } else {
+              MaterialTheme.typography.headlineMedium
+            },
+          color = if (isStylized) colorScheme.primary else colorScheme.onSurface,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        val subtitle = stringResource(R.string.aplikasi_subtitle)
+        Text(
+          text =
+            when (theme) {
+              AppTheme.DEFAULT -> subtitle
+              AppTheme.CYBERPUNK -> "> $subtitle"
+              AppTheme.HACKER -> "$ $subtitle"
+            },
+          style =
+            if (isHacker) {
+              MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily)
+            } else {
+              MaterialTheme.typography.bodyMedium
+            },
+          color = colorScheme.onSurfaceVariant,
+        )
       }
 
-      item(key = "apps_group") {
-        if (apps.isEmpty()) {
-          Text(
-            text = stringResource(R.string.apps_empty_message),
-            style =
-              if (isHacker) {
-                MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily)
-              } else {
-                MaterialTheme.typography.bodyMedium
-              },
-            color = colorScheme.onSurfaceVariant,
-          )
-        } else {
-          Surface(
-            color = colorScheme.surface,
-            shape = CyberShapes.card(theme),
-            border = BorderStroke(1.dp, colorScheme.outline),
-            modifier =
-              Modifier.fillMaxWidth().themeCardAccents(
-                theme = theme,
-                primaryAccent = colorScheme.primary,
-                secondaryAccent = colorScheme.secondary,
-              ),
-          ) {
-            Column {
-              apps.forEachIndexed { index, app ->
-                val isFilesApp = app.id == FilesMcpApp.ID
-                AppRow(
-                  app = app,
+      LazyColumn(
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+      ) {
+
+        item(key = "apps_group") {
+          if (apps.isEmpty()) {
+            Text(
+              text = stringResource(R.string.apps_empty_message),
+              style =
+                if (isHacker) {
+                  MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily)
+                } else {
+                  MaterialTheme.typography.bodyMedium
+                },
+              color = colorScheme.onSurfaceVariant,
+            )
+          } else {
+            Surface(
+              color = colorScheme.surface,
+              shape = CyberShapes.card(theme),
+              border = BorderStroke(1.dp, colorScheme.outline),
+              modifier =
+                Modifier.fillMaxWidth().themeCardAccents(
                   theme = theme,
-                  selectedSafFolderName = if (isFilesApp) selectedSafFolderName else null,
-                  allFilesGranted = if (isFilesApp) allFilesGranted else false,
-                  onRowClick = if (isFilesApp) onPickSafFolder else null,
-                  onToggleActive = { active ->
-                    if (isFilesApp && active && selectedSafFolderName == null && !allFilesGranted) {
-                      onPickSafFolder()
-                    } else {
-                      onToggleApp(app.id, active)
-                    }
-                  },
-                )
-                if (index < apps.lastIndex) {
-                  HorizontalDivider(
-                    color = colorScheme.outline,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                  primaryAccent = colorScheme.primary,
+                  secondaryAccent = colorScheme.secondary,
+                ),
+            ) {
+              Column {
+                apps.forEachIndexed { index, app ->
+                  val isFilesApp = app.id == FilesMcpApp.ID
+                  AppRow(
+                    app = app,
+                    theme = theme,
+                    selectedSafFolderName = if (isFilesApp) selectedSafFolderName else null,
+                    allFilesGranted = if (isFilesApp) allFilesGranted else false,
+                    onRowClick = if (isFilesApp) onPickSafFolder else null,
+                    onToggleActive = { active ->
+                      if (isFilesApp && active && selectedSafFolderName == null && !allFilesGranted) {
+                        onPickSafFolder()
+                      } else {
+                        onToggleApp(app.id, active)
+                      }
+                    },
                   )
+                  if (index < apps.lastIndex) {
+                    HorizontalDivider(
+                      color = colorScheme.outline,
+                      modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                  }
                 }
               }
             }
           }
         }
-      }
 
-      item(key = "add_button") {
-        val addLabel = stringResource(R.string.aplikasi_add_button)
-        OutlinedButton(
-          onClick = onAddAppClick,
-          shape = CyberShapes.button(theme),
-          border =
-            BorderStroke(
-              1.dp,
-              when (theme) {
-                AppTheme.DEFAULT -> colorScheme.outline
-                AppTheme.CYBERPUNK -> colorScheme.secondary.copy(alpha = 0.7f)
-                AppTheme.HACKER -> colorScheme.primary.copy(alpha = 0.7f)
-              },
-            ),
-          modifier = Modifier.fillMaxWidth().height(54.dp).testTag("add_app_button"),
-        ) {
-          Text(
-            text =
-              when (theme) {
-                AppTheme.DEFAULT -> addLabel
-                AppTheme.CYBERPUNK -> "[ + ${addLabel.uppercase()} ]"
-                AppTheme.HACKER -> "[ ./${addLabel.lowercase().replace(' ', '_')} ]"
-              },
-            style =
-              if (isStylized) {
-                MaterialTheme.typography.labelLarge.copy(
-                  fontFamily = JetBrainsMonoFontFamily,
-                  letterSpacing = 0.8.sp,
-                )
-              } else {
-                MaterialTheme.typography.labelLarge
-              },
-            color =
-              when (theme) {
-                AppTheme.DEFAULT -> colorScheme.onSurface
-                AppTheme.CYBERPUNK -> colorScheme.secondary
-                AppTheme.HACKER -> colorScheme.primary
-              },
-          )
+        item(key = "add_button") {
+          val addLabel = stringResource(R.string.aplikasi_add_button)
+          OutlinedButton(
+            onClick = onAddAppClick,
+            shape = CyberShapes.button(theme),
+            border =
+              BorderStroke(
+                1.dp,
+                when (theme) {
+                  AppTheme.DEFAULT -> colorScheme.outline
+                  AppTheme.CYBERPUNK -> colorScheme.secondary.copy(alpha = 0.7f)
+                  AppTheme.HACKER -> colorScheme.primary.copy(alpha = 0.7f)
+                },
+              ),
+            modifier = Modifier.fillMaxWidth().height(54.dp).testTag("add_app_button"),
+          ) {
+            Text(
+              text =
+                when (theme) {
+                  AppTheme.DEFAULT -> addLabel
+                  AppTheme.CYBERPUNK -> "[ + ${addLabel.uppercase()} ]"
+                  AppTheme.HACKER -> "[ ./${addLabel.lowercase().replace(' ', '_')} ]"
+                },
+              style =
+                if (isStylized) {
+                  MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = JetBrainsMonoFontFamily,
+                    letterSpacing = 0.8.sp,
+                  )
+                } else {
+                  MaterialTheme.typography.labelLarge
+                },
+              color =
+                when (theme) {
+                  AppTheme.DEFAULT -> colorScheme.onSurface
+                  AppTheme.CYBERPUNK -> colorScheme.secondary
+                  AppTheme.HACKER -> colorScheme.primary
+                },
+            )
+          }
         }
       }
     }
