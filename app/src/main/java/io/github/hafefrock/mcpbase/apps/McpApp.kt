@@ -1,0 +1,35 @@
+package io.github.hafefrock.mcpbase.apps
+
+import kotlinx.serialization.json.JsonObject
+
+data class McpToolDefinition(
+  val name: String,
+  val description: String,
+  val inputSchema: JsonObject,
+)
+
+data class McpToolContent(
+  val type: String = "text",
+  val text: String,
+)
+
+data class McpToolResult(
+  val content: List<McpToolContent>,
+  val isError: Boolean = false,
+)
+
+data class McpAppSummary(
+  val id: String,
+  val name: String,
+  val isActive: Boolean,
+  val tools: List<String>,
+)
+
+interface McpApp {
+  val id: String
+  val name: String
+  val tools: List<McpToolDefinition>
+  var isActive: Boolean
+
+  suspend fun callTool(toolName: String, arguments: JsonObject?): McpToolResult
+}

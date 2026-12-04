@@ -1,0 +1,133 @@
+<resources>
+    <string name="app_name">McpBase</string>
+    <string name="nav_beranda">Beranda</string>
+    <string name="nav_aplikasi">Aplikasi</string>
+    <string name="nav_pengaturan">Pengaturan</string>
+
+    <string name="beranda_status_running">Berjalan</string>
+    <string name="beranda_status_starting">Memulai…</string>
+    <string name="beranda_status_stopped">Mati</string>
+    <string name="beranda_status_error">Gagal</string>
+    <string name="beranda_sub_connected">Tersambung ke internet</string>
+    <string name="beranda_sub_connecting">Menghubungkan tunnel…</string>
+    <string name="beranda_sub_local">Server lokal aktif</string>
+    <string name="beranda_sub_tunnel_error">Server lokal aktif · tunnel terputus</string>
+    <string name="beranda_sub_stopped">Ketuk tombol untuk memulai</string>
+    <string name="beranda_no_public_url">Belum ada URL publik</string>
+    <string name="beranda_copy_setup_button">Salin pengaturan</string>
+    <string name="beranda_test_connection">Tes sambungan</string>
+    <string name="beranda_testing_connection">Menguji sambungan…</string>
+
+    <string name="sheet_title">Salin pengaturan untuk</string>
+    <string name="sheet_claude_title">Claude</string>
+    <string name="sheet_claude_desc">URL /mcp dan header Authorization</string>
+    <string name="sheet_chatgpt_title">ChatGPT</string>
+    <string name="sheet_chatgpt_desc">URL dengan kode di path · pilih No authentication</string>
+    <string name="sheet_gemini_title">Gemini</string>
+    <string name="sheet_gemini_desc">URL server MCP · tambahkan lewat Gemini web</string>
+    <string name="sheet_json_title">JSON umum</string>
+    <string name="sheet_json_desc">mcpServers untuk klien MCP lain</string>
+    <string name="sheet_footer_note">Token tidak ditampilkan di layar. Pengaturan hanya disalin ke clipboard.</string>
+
+    <string name="aplikasi_title">Aplikasi</string>
+    <string name="aplikasi_subtitle">Tools dari aplikasi yang aktif muncul di Claude lewat satu connector.</string>
+    <string name="aplikasi_tools_format">%1$d tools · %2$s_</string>
+    <string name="aplikasi_tools_folder_format">%1$d tools · %2$s_ · %3$s</string>
+    <string name="aplikasi_inactive_format">Nonaktif · %1$s_</string>
+    <string name="aplikasi_pick_folder_hint">Ketuk untuk pilih folder · %1$s_</string>
+    <string name="aplikasi_folder_selected_snackbar">Folder %1$s siap diakses lewat files_</string>
+    <string name="aplikasi_add_button">Tambah aplikasi</string>
+    <string name="aplikasi_add_placeholder">Fitur tambah aplikasi akan hadir pada pembaruan berikutnya.</string>
+    <string name="apps_empty_message">Belum ada aplikasi MCP terdaftar.</string>
+
+    <string name="pengaturan_title">Pengaturan</string>
+    <string name="pengaturan_section_appearance">TAMPILAN</string>
+    <string name="pengaturan_theme_label">Tema</string>
+    <string name="pengaturan_section_tunnel">TUNNEL</string>
+    <string name="pengaturan_section_security">KEAMANAN</string>
+    <string name="pengaturan_section_advanced">LANJUTAN</string>
+    <string name="pengaturan_provider_label">Penyedia</string>
+    <string name="pengaturan_manual_url_label">URL manual</string>
+    <string name="pengaturan_manual_url_unset">Belum diisi</string>
+    <string name="pengaturan_status_label">Status</string>
+    <string name="pengaturan_status_connected">Terhubung</string>
+    <string name="pengaturan_status_connecting">Menghubungkan…</string>
+    <string name="pengaturan_status_idle">Mati</string>
+    <string name="pengaturan_status_error">Error</string>
+    <string name="pengaturan_token_label">Token</string>
+    <string name="pengaturan_token_copy_format">%1$s · Salin</string>
+    <string name="pengaturan_regenerate_token">Buat ulang token</string>
+    <string name="pengaturan_request_log">Log request</string>
+    <string name="pengaturan_view_action">Lihat</string>
+    <string name="pengaturan_server_port">Port server</string>
+    <string name="qs_tile_label">McpBase</string>
+    <string name="qs_tile_sub_connected">Aktif · Terhubung</string>
+    <string name="qs_tile_sub_connecting">Aktif · Tunnel…</string>
+    <string name="qs_tile_sub_local">Server lokal aktif</string>
+    <string name="qs_tile_sub_starting">Memulai…</string>
+    <string name="qs_tile_sub_stopped">Mati</string>
+    <string name="pengaturan_section_system">AKSES SISTEM</string>
+    <string name="pengaturan_perm_accessibility">Aksesibilitas (Layar)</string>
+    <string name="pengaturan_perm_all_files">Akses semua file</string>
+    <string name="pengaturan_perm_usage_stats">Statistik aplikasi</string>
+    <string name="pengaturan_perm_write_settings">Ubah setelan layar</string>
+    <string name="pengaturan_perm_termux">Izin Termux (RUN_COMMAND)</string>
+    <string name="pengaturan_perm_battery_unrestricted">Baterai tidak dibatasi</string>
+    <string name="pengaturan_perm_battery_optimized">Dioptimalkan</string>
+    <string name="pengaturan_wakelock_title">Wake lock (cegah tidur)</string>
+    <string name="pengaturan_wakelock_subtitle">Tahan CPU &amp; Wi-Fi tetap aktif saat layar mati</string>
+    <string name="pengaturan_perm_granted">Aktif</string>
+    <string name="pengaturan_perm_missing">Belum aktif</string>
+    <string name="pengaturan_perm_not_installed">Belum terpasang</string>
+    <string name="termux_not_installed_snackbar">Aplikasi Termux (com.termux) belum terpasang di perangkat ini.</string>
+    <string name="termux_permission_granted_snackbar">Izin Termux aktif. Pastikan allow-external-apps = true di ~/.termux/termux.properties.</string>
+    <string name="accessibility_service_label">McpBase Kendali Layar</string>
+    <string name="accessibility_service_description">Mengizinkan server MCP pribadi McpBase membaca elemen layar dan menjalankan ketukan atau gulir atas perintah Anda.</string>
+    <string name="aplikasi_tools_all_files_format">%1$d tools · %2$s_ · Semua file</string>
+
+    <string name="dialog_regenerate_title">Buat ulang token?</string>
+    <string name="dialog_regenerate_body">Token lama akan langsung tidak berlaku untuk semua klien MCP (Claude, ChatGPT, Gemini).</string>
+    <string name="dialog_cancel">Batal</string>
+    <string name="dialog_regenerate_confirm">Buat ulang</string>
+    <string name="dialog_manual_url_title">URL publik manual</string>
+    <string name="manual_tunnel_url_placeholder">https://contoh.trycloudflare.com</string>
+    <string name="save_manual_url_button">Simpan</string>
+
+    <string name="log_screen_title">Log request</string>
+    <string name="log_empty_message">Belum ada request tercatat.</string>
+
+    <string name="token_copied_snackbar">Token disalin ke clipboard</string>
+    <string name="token_regenerated_snackbar">Token baru dibuat. Token lama tidak lagi berlaku.</string>
+    <string name="tunnel_url_copied_snackbar">URL publik disalin</string>
+    <string name="preset_copied_snackbar">Pengaturan %1$s disalin ke clipboard</string>
+    <string name="manual_url_saved_snackbar">URL tunnel manual disimpan</string>
+    <string name="notification_permission_banner">Izin notifikasi ditolak; notifikasi layanan foreground mungkin tidak tampil.</string>
+
+    <string name="notification_channel_name">Server McpBase</string>
+    <string name="notification_channel_desc">Menjalankan server MCP lokal pada 127.0.0.1:8765</string>
+    <string name="notification_title">McpBase aktif</string>
+    <string name="notification_text">Mendengarkan di 127.0.0.1:8765</string>
+    <string name="notification_text_wakelock">Mendengarkan di 127.0.0.1:8765 · WakeLock aktif</string>
+    <string name="notification_action_stop">Hentikan</string>
+    <string name="notification_action_acquire_wakelock">WakeLock ON</string>
+    <string name="notification_action_release_wakelock">WakeLock OFF</string>
+    <string name="notification_tunnel_idle">Tunnel (%1$s): Idle</string>
+    <string name="notification_tunnel_starting">Tunnel (%1$s): Menghubungkan…</string>
+    <string name="notification_tunnel_running">Tunnel: %1$s</string>
+    <string name="notification_tunnel_error">Tunnel error: %1$s</string>
+    <string name="notification_timeout_text">Server dihentikan oleh sistem. Buka aplikasi untuk menyalakan lagi</string>
+    <string name="pengaturan_reset_ssh_key">Reset kunci server SSH</string>
+    <string name="dialog_reset_ssh_key_title">Reset kunci server SSH?</string>
+    <string name="dialog_reset_ssh_key_body">Sidik jari kunci host localhost.run yang tersimpan akan dihapus dan dipercaya ulang saat koneksi berikutnya.</string>
+    <string name="dialog_reset_confirm">Reset</string>
+    <string name="ssh_key_reset_snackbar">Kunci server SSH direset</string>
+    <string name="token_recovered_snackbar">Token dibuat ulang karena data lama tidak bisa dibaca.</string>
+
+    <string name="cd_power_button">Nyalakan atau matikan server dan tunnel</string>
+    <string name="cd_copy_url">Salin URL publik</string>
+    <string name="cd_copy_preset">Salin pengaturan</string>
+    <string name="cd_back">Kembali</string>
+    <string name="cd_nav_beranda">Tab Beranda</string>
+    <string name="cd_nav_aplikasi">Tab Aplikasi</string>
+    <string name="cd_nav_pengaturan">Tab Pengaturan</string>
+</resources>

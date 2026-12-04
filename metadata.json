@@ -1,0 +1,6 @@
+{
+  "name": "McpBase",
+  "description": "Local MCP Streamable HTTP server foundation on 127.0.0.1:8765 supporting multiple apps through a single endpoint.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
