@@ -69,6 +69,11 @@ android {
     includeInBundle = true
   }
   packaging {
+    jniLibs {
+      // cloudflared dibundel sebagai libcloudflared.so dan dijalankan dari nativeLibraryDir.
+      useLegacyPackaging = true
+      keepDebugSymbols += "**/libcloudflared.so"
+    }
     resources {
       excludes +=
         setOf(

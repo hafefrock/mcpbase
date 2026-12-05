@@ -83,7 +83,14 @@ class McpBaseContainer(context: Context) {
   val manualTunnelProvider = ManualTunnelProvider(tunnelPreferencesStore)
   val sshTunnelProvider =
     SshTunnelProvider(connector = SshjLocalhostRunConnector(prefsStore = tunnelPreferencesStore))
-  val cloudflareTunnelProvider = CloudflareTunnelProvider()
+  val cloudflareTunnelProvider =
+    CloudflareTunnelProvider(
+      binaryPath = {
+        File(appContext.applicationInfo.nativeLibraryDir, CloudflareTunnelProvider.BINARY_NAME)
+          .absolutePath
+      },
+      workDir = { File(appContext.filesDir, "cloudflared") },
+    )
   val zrokTunnelProvider = ZrokTunnelProvider()
   val tunnelRegistry =
     TunnelRegistry(
