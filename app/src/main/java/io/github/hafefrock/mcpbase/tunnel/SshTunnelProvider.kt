@@ -13,6 +13,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -142,6 +144,7 @@ class SshjLocalhostRunConnector(
       client.timeout = 15_000
       client.addHostKeyVerifier(verifier)
 
+      val readerScope = CoroutineScope(SupervisorJob() + ioDispatcher)
       var session: Session? = null
       var shell: Session.Shell? = null
 
@@ -153,14 +156,24 @@ class SshjLocalhostRunConnector(
 
         client.connection.keepAlive.keepAliveInterval = 15
 
-        // Sesi dibuka lebih dulu dan keluarannya dibaca, baru port forward diminta. Tanpa PTY,
-        // localhost.run menulis teks biasa (termasuk URL https), bukan layar terminal penuh.
         val openedSession = step("membuka sesi") { client.startSession() }
         session = openedSession
+
+        // localhost.run baru membalas permintaan shell setelah port forward diminta, dan sebaliknya.
+        // Keduanya harus dikirim bersamaan seperti OpenSSH (tanpa PTY, agar keluarannya teks biasa
+        // yang memuat URL https), bukan berurutan.
+        val bindJob =
+          readerScope.async {
+            step("meminta port forward") {
+              client.remotePortForwarder.bind(
+                RemotePortForwarder.Forward("localhost", remotePort),
+                SocketForwardingConnectListener(InetSocketAddress("127.0.0.1", localPort)),
+              )
+            }
+          }
         val openedShell = step("memulai shell") { openedSession.startShell() }
         shell = openedShell
 
-        val readerScope = CoroutineScope(SupervisorJob() + ioDispatcher)
         val closed = AtomicBoolean(false)
 
         readerScope.launch {
@@ -170,12 +183,7 @@ class SshjLocalhostRunConnector(
           readStreamLines(openedShell.errorStream, closed, onBannerText)
         }
 
-        step("meminta port forward") {
-          client.remotePortForwarder.bind(
-            RemotePortForwarder.Forward("localhost", remotePort),
-            SocketForwardingConnectListener(InetSocketAddress("127.0.0.1", localPort)),
-          )
-        }
+        bindJob.await()
 
         object : SshSessionHandle {
           override suspend fun awaitDisconnect() {
@@ -194,9 +202,11 @@ class SshjLocalhostRunConnector(
             runCatching { openedSession.close() }
             runCatching { client.disconnect() }
             runCatching { client.close() }
+            readerScope.cancel()
           }
         }
       } catch (t: Throwable) {
+        readerScope.cancel()
         runCatching { shell?.close() }
         runCatching { session?.close() }
         runCatching { client.disconnect() }
