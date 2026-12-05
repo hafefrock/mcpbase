@@ -146,30 +146,35 @@ class SshjLocalhostRunConnector(
       var shell: Session.Shell? = null
 
       try {
-        client.connect(host, sshPort)
-        authenticateNokey(client)
+        step("terhubung ke server") { client.connect(host, sshPort) }
+        step("autentikasi") { authenticateNokey(client) }
 
         client.userAuth.banner?.takeIf { it.isNotBlank() }?.let(onBannerText)
 
-        client.remotePortForwarder.bind(
-          RemotePortForwarder.Forward(remotePort),
-          SocketForwardingConnectListener(InetSocketAddress("127.0.0.1", localPort)),
-        )
-
         client.connection.keepAlive.keepAliveInterval = 15
 
-        // Tanpa PTY, localhost.run menulis teks biasa (termasuk URL https), bukan layar terminal penuh.
-        session = client.startSession()
-        shell = session.startShell()
+        // Sesi dibuka lebih dulu dan keluarannya dibaca, baru port forward diminta. Tanpa PTY,
+        // localhost.run menulis teks biasa (termasuk URL https), bukan layar terminal penuh.
+        val openedSession = step("membuka sesi") { client.startSession() }
+        session = openedSession
+        val openedShell = step("memulai shell") { openedSession.startShell() }
+        shell = openedShell
 
         val readerScope = CoroutineScope(SupervisorJob() + ioDispatcher)
         val closed = AtomicBoolean(false)
 
         readerScope.launch {
-          readStreamLines(shell.inputStream, closed, onBannerText)
+          readStreamLines(openedShell.inputStream, closed, onBannerText)
         }
         readerScope.launch {
-          readStreamLines(shell.errorStream, closed, onBannerText)
+          readStreamLines(openedShell.errorStream, closed, onBannerText)
+        }
+
+        step("meminta port forward") {
+          client.remotePortForwarder.bind(
+            RemotePortForwarder.Forward("localhost", remotePort),
+            SocketForwardingConnectListener(InetSocketAddress("127.0.0.1", localPort)),
+          )
         }
 
         object : SshSessionHandle {
@@ -185,8 +190,8 @@ class SshjLocalhostRunConnector(
 
           override fun close() {
             if (!closed.compareAndSet(false, true)) return
-            runCatching { shell.close() }
-            runCatching { session.close() }
+            runCatching { openedShell.close() }
+            runCatching { openedSession.close() }
             runCatching { client.disconnect() }
             runCatching { client.close() }
           }
@@ -201,6 +206,16 @@ class SshjLocalhostRunConnector(
         }
         throw t
       }
+    }
+
+  // Menandai tahap yang gagal supaya pesan galat di notifikasi jelas.
+  private inline fun <T> step(name: String, block: () -> T): T =
+    try {
+      block()
+    } catch (e: SshHostKeyMismatchException) {
+      throw e
+    } catch (t: Throwable) {
+      throw java.io.IOException("Gagal pada tahap $name: ${t.message ?: t.javaClass.simpleName}", t)
     }
 
   private fun authenticateNokey(client: SSHClient) {
