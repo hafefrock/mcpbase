@@ -1,12 +1,12 @@
 package io.github.hafefrock.mcpbase.tunnel
 
-import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.InetSocketAddress
 import java.security.MessageDigest
 import java.security.PublicKey
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -47,8 +47,8 @@ object LhrLifeUrlParser {
   fun extractUrl(bannerText: String): String? {
     if (bannerText.isBlank()) return null
     val cleaned = ANSI_ESCAPE_REGEX.replace(bannerText, "")
-    LHR_LIFE_URL_REGEX.find(cleaned)?.value?.let { return it }
-    return LHR_LIFE_HOST_REGEX.find(cleaned)?.value?.let { "https://$it" }
+    LHR_LIFE_URL_REGEX.findAll(cleaned).lastOrNull()?.value?.let { return it }
+    return LHR_LIFE_HOST_REGEX.findAll(cleaned).lastOrNull()?.value?.let { "https://$it" }
   }
 }
 
@@ -159,28 +159,43 @@ class SshjLocalhostRunConnector(
         val openedSession = step("membuka sesi") { client.startSession() }
         session = openedSession
 
-        // localhost.run baru membalas permintaan shell setelah port forward diminta, dan sebaliknya.
-        // Keduanya harus dikirim bersamaan seperti OpenSSH (tanpa PTY, agar keluarannya teks biasa
-        // yang memuat URL https), bukan berurutan.
+        // Seperti OpenSSH: port forward diminta bersamaan dengan sesi terminal (PTY) dan shell,
+        // tidak berurutan. Status port forward dicatat supaya pesan galat bisa menjelaskannya.
+        val bindStatus = AtomicReference("belum dikirim")
         val bindJob =
           readerScope.async {
-            step("meminta port forward") {
-              client.remotePortForwarder.bind(
-                RemotePortForwarder.Forward("localhost", remotePort),
-                SocketForwardingConnectListener(InetSocketAddress("127.0.0.1", localPort)),
-              )
+            bindStatus.set("menunggu balasan server")
+            try {
+              val forward =
+                step("meminta port forward") {
+                  client.remotePortForwarder.bind(
+                    RemotePortForwarder.Forward("localhost", remotePort),
+                    SocketForwardingConnectListener(InetSocketAddress("127.0.0.1", localPort)),
+                  )
+                }
+              bindStatus.set("berhasil")
+              forward
+            } catch (t: Throwable) {
+              bindStatus.set("gagal: ${t.message}")
+              throw t
             }
           }
-        val openedShell = step("memulai shell") { openedSession.startShell() }
+        val openedShell =
+          try {
+            step("meminta terminal") { openedSession.allocateDefaultPTY() }
+            step("memulai shell") { openedSession.startShell() }
+          } catch (t: Throwable) {
+            throw java.io.IOException("${t.message} [port forward: ${bindStatus.get()}]", t)
+          }
         shell = openedShell
 
         val closed = AtomicBoolean(false)
 
         readerScope.launch {
-          readStreamLines(openedShell.inputStream, closed, onBannerText)
+          readStreamText(openedShell.inputStream, closed, onBannerText)
         }
         readerScope.launch {
-          readStreamLines(openedShell.errorStream, closed, onBannerText)
+          readStreamText(openedShell.errorStream, closed, onBannerText)
         }
 
         bindJob.await()
@@ -236,19 +251,23 @@ class SshjLocalhostRunConnector(
     }
   }
 
-  private fun readStreamLines(
+  // Keluaran terminal dibaca per potongan (bukan per baris) karena layar terminal tidak selalu
+  // memakai baris baru. Jendela bergulir 4000 karakter terakhir dikirim ke pembaca URL.
+  private fun readStreamText(
     stream: java.io.InputStream,
     closed: AtomicBoolean,
     onBannerText: (String) -> Unit,
   ) {
     try {
-      BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { reader ->
-        while (!closed.get()) {
-          val line = reader.readLine() ?: break
-          if (line.isNotBlank()) {
-            onBannerText(line)
-          }
-        }
+      val reader = InputStreamReader(stream, Charsets.UTF_8)
+      val buffer = CharArray(2048)
+      val window = StringBuilder()
+      while (!closed.get()) {
+        val count = reader.read(buffer)
+        if (count < 0) break
+        window.append(buffer, 0, count)
+        if (window.length > 4_000) window.delete(0, window.length - 4_000)
+        onBannerText(window.toString())
       }
     } catch (_: Throwable) {
       // Stream closed during disconnect
