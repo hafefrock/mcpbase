@@ -16,6 +16,7 @@ import io.github.hafefrock.mcpbase.apps.JsonFileNotesRepository
 import io.github.hafefrock.mcpbase.apps.NotesMcpApp
 import io.github.hafefrock.mcpbase.apps.ScreenMcpApp
 import io.github.hafefrock.mcpbase.apps.TermuxMcpApp
+import io.github.hafefrock.mcpbase.auth.AndroidEncryptedPrefsFactory
 import io.github.hafefrock.mcpbase.auth.AuthGate
 import io.github.hafefrock.mcpbase.auth.BearerAndPathAuthGate
 import io.github.hafefrock.mcpbase.auth.EncryptedTokenStore
@@ -24,9 +25,12 @@ import io.github.hafefrock.mcpbase.server.McpHttpServer
 import io.github.hafefrock.mcpbase.server.RequestLogBuffer
 import io.github.hafefrock.mcpbase.service.DataStoreServicePreferencesStore
 import io.github.hafefrock.mcpbase.service.ServicePreferencesStore
+import io.github.hafefrock.mcpbase.tunnel.CloudflareNamedTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.CloudflareTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.DataStoreTunnelPreferencesStore
+import io.github.hafefrock.mcpbase.tunnel.EncryptedNamedTunnelSettingsStore
 import io.github.hafefrock.mcpbase.tunnel.ManualTunnelProvider
+import io.github.hafefrock.mcpbase.tunnel.NamedTunnelSettingsStore
 import io.github.hafefrock.mcpbase.tunnel.SshTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.SshjLocalhostRunConnector
 import io.github.hafefrock.mcpbase.tunnel.TunnelPreferencesStore
@@ -91,6 +95,19 @@ class McpBaseContainer(context: Context) {
       },
       workDir = { File(appContext.filesDir, "cloudflared") },
     )
+  val namedTunnelSettingsStore: NamedTunnelSettingsStore =
+    EncryptedNamedTunnelSettingsStore(
+      AndroidEncryptedPrefsFactory(appContext, EncryptedNamedTunnelSettingsStore.PREFS_FILE_NAME)
+    )
+  val cloudflareNamedTunnelProvider =
+    CloudflareNamedTunnelProvider(
+      settingsStore = namedTunnelSettingsStore,
+      binaryPath = {
+        File(appContext.applicationInfo.nativeLibraryDir, CloudflareTunnelProvider.BINARY_NAME)
+          .absolutePath
+      },
+      workDir = { File(appContext.filesDir, "cloudflared") },
+    )
   val zrokTunnelProvider = ZrokTunnelProvider()
   val tunnelRegistry =
     TunnelRegistry(
@@ -99,6 +116,7 @@ class McpBaseContainer(context: Context) {
           manualTunnelProvider,
           sshTunnelProvider,
           cloudflareTunnelProvider,
+          cloudflareNamedTunnelProvider,
           zrokTunnelProvider,
         ),
       prefsStore = tunnelPreferencesStore,
