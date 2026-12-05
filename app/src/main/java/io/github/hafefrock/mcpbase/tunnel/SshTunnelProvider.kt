@@ -1,18 +1,20 @@
 package io.github.hafefrock.mcpbase.tunnel
 
-import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.InetSocketAddress
 import java.security.MessageDigest
 import java.security.PublicKey
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,10 +38,19 @@ object LhrLifeUrlParser {
   private val LHR_LIFE_URL_REGEX =
     Regex("""https://[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.lhr\.life""")
 
+  // Cadangan untuk tampilan terminal localhost.run yang menulis nama host tanpa "https://".
+  private val LHR_LIFE_HOST_REGEX =
+    Regex(
+      """(?<![A-Za-z0-9.:/-])[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.lhr\.life(?![A-Za-z0-9-]|\.[A-Za-z0-9])"""
+    )
+
+  fun stripAnsi(text: String): String = ANSI_ESCAPE_REGEX.replace(text, "")
+
   fun extractUrl(bannerText: String): String? {
     if (bannerText.isBlank()) return null
-    val cleaned = ANSI_ESCAPE_REGEX.replace(bannerText, "")
-    return LHR_LIFE_URL_REGEX.find(cleaned)?.value
+    val cleaned = stripAnsi(bannerText)
+    LHR_LIFE_URL_REGEX.findAll(cleaned).lastOrNull()?.value?.let { return it }
+    return LHR_LIFE_HOST_REGEX.findAll(cleaned).lastOrNull()?.value?.let { "https://$it" }
   }
 }
 
@@ -135,34 +146,55 @@ class SshjLocalhostRunConnector(
       client.timeout = 15_000
       client.addHostKeyVerifier(verifier)
 
+      val readerScope = CoroutineScope(SupervisorJob() + ioDispatcher)
       var session: Session? = null
-      var shell: Session.Shell? = null
 
       try {
-        client.connect(host, sshPort)
-        authenticateNokey(client)
+        step("terhubung ke server") { client.connect(host, sshPort) }
+        step("autentikasi") { authenticateNokey(client) }
 
         client.userAuth.banner?.takeIf { it.isNotBlank() }?.let(onBannerText)
 
-        client.remotePortForwarder.bind(
-          RemotePortForwarder.Forward(remotePort),
-          SocketForwardingConnectListener(InetSocketAddress("127.0.0.1", localPort)),
-        )
-
         client.connection.keepAlive.keepAliveInterval = 15
 
-        session = client.startSession()
-        session.allocateDefaultPTY()
-        shell = session.startShell()
+        val openedSession = step("membuka sesi") { client.startSession() }
+        session = openedSession
 
-        val readerScope = CoroutineScope(SupervisorJob() + ioDispatcher)
+        // Seperti OpenSSH: port forward diminta bersamaan dengan sesi terminal (PTY) dan shell.
+        // localhost.run tidak membalas permintaan sesi dengan cara yang ditunggu sshj (galat
+        // "Timeout expired" pada tahap terminal dan shell), padahal port forward berhasil. Jadi
+        // permintaan sesi dikirim tanpa menunggu balasan, dan keluaran sesi langsung dibaca.
+        val bindStatus = AtomicReference("belum dikirim")
+        val bindJob =
+          readerScope.async {
+            bindStatus.set("menunggu balasan server")
+            try {
+              val forward =
+                step("meminta port forward") {
+                  client.remotePortForwarder.bind(
+                    RemotePortForwarder.Forward("localhost", remotePort),
+                    SocketForwardingConnectListener(InetSocketAddress("127.0.0.1", localPort)),
+                  )
+                }
+              bindStatus.set("berhasil")
+              forward
+            } catch (t: Throwable) {
+              bindStatus.set("gagal: ${t.message}")
+              throw t
+            }
+          }
+
         val closed = AtomicBoolean(false)
+        readerScope.launch { readStreamText(openedSession.inputStream, closed, onBannerText) }
 
-        readerScope.launch {
-          readStreamLines(shell.inputStream, closed, onBannerText)
-        }
-        readerScope.launch {
-          readStreamLines(shell.errorStream, closed, onBannerText)
+        readerScope.launch { runCatching { openedSession.allocateDefaultPTY() } }
+        delay(300)
+        readerScope.launch { runCatching { openedSession.startShell() } }
+
+        try {
+          bindJob.await()
+        } catch (t: Throwable) {
+          throw java.io.IOException("${t.message} [port forward: ${bindStatus.get()}]", t)
         }
 
         object : SshSessionHandle {
@@ -178,14 +210,14 @@ class SshjLocalhostRunConnector(
 
           override fun close() {
             if (!closed.compareAndSet(false, true)) return
-            runCatching { shell.close() }
-            runCatching { session.close() }
+            runCatching { openedSession.close() }
             runCatching { client.disconnect() }
             runCatching { client.close() }
+            readerScope.cancel()
           }
         }
       } catch (t: Throwable) {
-        runCatching { shell?.close() }
+        readerScope.cancel()
         runCatching { session?.close() }
         runCatching { client.disconnect() }
         runCatching { client.close() }
@@ -196,6 +228,16 @@ class SshjLocalhostRunConnector(
       }
     }
 
+  // Menandai tahap yang gagal supaya pesan galat di notifikasi jelas.
+  private inline fun <T> step(name: String, block: () -> T): T =
+    try {
+      block()
+    } catch (e: SshHostKeyMismatchException) {
+      throw e
+    } catch (t: Throwable) {
+      throw java.io.IOException("Gagal pada tahap $name: ${t.message ?: t.javaClass.simpleName}", t)
+    }
+
   private fun authenticateNokey(client: SSHClient) {
     try {
       client.auth(username, AuthNone())
@@ -204,19 +246,23 @@ class SshjLocalhostRunConnector(
     }
   }
 
-  private fun readStreamLines(
+  // Keluaran terminal dibaca per potongan (bukan per baris) karena layar terminal tidak selalu
+  // memakai baris baru. Jendela bergulir 4000 karakter terakhir dikirim ke pembaca URL.
+  private fun readStreamText(
     stream: java.io.InputStream,
     closed: AtomicBoolean,
     onBannerText: (String) -> Unit,
   ) {
     try {
-      BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { reader ->
-        while (!closed.get()) {
-          val line = reader.readLine() ?: break
-          if (line.isNotBlank()) {
-            onBannerText(line)
-          }
-        }
+      val reader = InputStreamReader(stream, Charsets.UTF_8)
+      val buffer = CharArray(2048)
+      val window = StringBuilder()
+      while (!closed.get()) {
+        val count = reader.read(buffer)
+        if (count < 0) break
+        window.append(buffer, 0, count)
+        if (window.length > 4_000) window.delete(0, window.length - 4_000)
+        onBannerText(window.toString())
       }
     } catch (_: Throwable) {
       // Stream closed during disconnect
@@ -286,12 +332,15 @@ class SshTunnelProvider(
     while (isActive && isRunningRequested) {
       var sessionHandle: SshSessionHandle? = null
       var receivedUrlThisAttempt = false
+      var lastOutputTail = ""
+      var watchdog: Job? = null
 
       try {
         _state.value = TunnelState.Starting
         sessionHandle =
           connector.connectAndForward(localPort) { bannerText ->
             if (!isRunningRequested) return@connectAndForward
+            lastOutputTail = bannerText.takeLast(240)
             val extracted = LhrLifeUrlParser.extractUrl(bannerText)
             if (extracted != null) {
               receivedUrlThisAttempt = true
@@ -303,6 +352,17 @@ class SshTunnelProvider(
             }
           }
         activeHandle = sessionHandle
+        watchdog = launch {
+          delay(URL_WAIT_MS)
+          if (!receivedUrlThisAttempt && isRunningRequested) {
+            val seen = LhrLifeUrlParser.stripAnsi(lastOutputTail).trim().takeLast(120)
+            _state.value =
+              TunnelState.Error(
+                "Terhubung, tetapi URL belum muncul setelah 40 detik. Keluaran server: " +
+                  seen.ifBlank { "(kosong)" }
+              )
+          }
+        }
         sessionHandle.awaitDisconnect()
 
         if (isActive && isRunningRequested) {
@@ -321,6 +381,7 @@ class SshTunnelProvider(
           _state.value = TunnelState.Error(reason)
         }
       } finally {
+        watchdog?.cancel()
         activeHandle = null
         sessionHandle?.close()
       }
@@ -349,5 +410,6 @@ class SshTunnelProvider(
 
   companion object {
     const val ID = "ssh_localhost_run"
+    private const val URL_WAIT_MS = 40_000L
   }
 }

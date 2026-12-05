@@ -1,6 +1,7 @@
 package io.github.hafefrock.mcpbase
 
 import android.app.Application
+import io.github.hafefrock.mcpbase.tunnel.AndroidSecurityProviders
 
 class McpBaseApplication : Application() {
   lateinit var container: McpBaseContainer
@@ -8,6 +9,7 @@ class McpBaseApplication : Application() {
 
   override fun onCreate() {
     super.onCreate()
+    AndroidSecurityProviders.ensureFullBouncyCastle()
     container = McpBaseContainer(this)
   }
 }
