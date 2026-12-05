@@ -36,10 +36,17 @@ object LhrLifeUrlParser {
   private val LHR_LIFE_URL_REGEX =
     Regex("""https://[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.lhr\.life""")
 
+  // Cadangan untuk tampilan terminal localhost.run yang menulis nama host tanpa "https://".
+  private val LHR_LIFE_HOST_REGEX =
+    Regex(
+      """(?<![A-Za-z0-9.:/-])[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.lhr\.life(?![A-Za-z0-9-]|\.[A-Za-z0-9])"""
+    )
+
   fun extractUrl(bannerText: String): String? {
     if (bannerText.isBlank()) return null
     val cleaned = ANSI_ESCAPE_REGEX.replace(bannerText, "")
-    return LHR_LIFE_URL_REGEX.find(cleaned)?.value
+    LHR_LIFE_URL_REGEX.find(cleaned)?.value?.let { return it }
+    return LHR_LIFE_HOST_REGEX.find(cleaned)?.value?.let { "https://$it" }
   }
 }
 
@@ -151,8 +158,8 @@ class SshjLocalhostRunConnector(
 
         client.connection.keepAlive.keepAliveInterval = 15
 
+        // Tanpa PTY, localhost.run menulis teks biasa (termasuk URL https), bukan layar terminal penuh.
         session = client.startSession()
-        session.allocateDefaultPTY()
         shell = session.startShell()
 
         val readerScope = CoroutineScope(SupervisorJob() + ioDispatcher)
