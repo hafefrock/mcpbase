@@ -1,8 +1,11 @@
 package io.github.hafefrock.mcpbase.server
 
 import io.github.hafefrock.mcpbase.apps.AppRegistry
+import io.github.hafefrock.mcpbase.apps.ToolDispatchErrorCode
 import io.github.hafefrock.mcpbase.apps.ToolDispatchResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -10,14 +13,17 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 sealed class McpHttpReply {
   data object Accepted : McpHttpReply()
 
-  data class JsonReply(val statusCode: Int, val body: String) : McpHttpReply()
+  data class JsonReply(
+    val statusCode: Int,
+    val body: String,
+    val outcome: RequestOutcome = RequestOutcome.SUCCESS,
+  ) : McpHttpReply()
 }
 
 class McpJsonRpcHandler(
@@ -26,38 +32,60 @@ class McpJsonRpcHandler(
   private val json = Json { ignoreUnknownKeys = true }
 
   suspend fun handle(rawBody: String): McpHttpReply {
-    val root =
+    val parsed =
       try {
-        json.parseToJsonElement(rawBody) as? JsonObject
+        json.parseToJsonElement(rawBody)
       } catch (_: Exception) {
-        null
-      } ?: return McpHttpReply.JsonReply(
-        statusCode = 400,
-        body = errorJson(JsonNull, -32700, "Parse error: expected JSON object"),
-      )
+        return errorReply(JsonNull, -32700, "JSON tidak valid.", statusCode = 400)
+      }
+
+    val root =
+      when (parsed) {
+        is JsonObject -> parsed
+        is JsonArray ->
+          return errorReply(
+            JsonNull,
+            -32600,
+            "Batch JSON-RPC tidak didukung; kirim satu objek per permintaan.",
+            statusCode = 400,
+          )
+        else ->
+          return errorReply(
+            JsonNull,
+            -32600,
+            "Permintaan tidak valid: JSON-RPC harus berupa objek.",
+            statusCode = 400,
+          )
+      }
 
     val jsonRpcVersion = (root["jsonrpc"] as? JsonPrimitive)?.contentOrNull
     val idElement = root["id"]
     if (jsonRpcVersion != "2.0") {
-      return McpHttpReply.JsonReply(
+      return errorReply(
+        idElement ?: JsonNull,
+        -32600,
+        "Permintaan tidak valid: nilai 'jsonrpc' harus '2.0'.",
         statusCode = 400,
-        body = errorJson(idElement ?: JsonNull, -32600, "Invalid Request: jsonrpc must be '2.0'"),
       )
     }
 
     val method = (root["method"] as? JsonPrimitive)?.takeIf { it.isString }?.content
     if (method.isNullOrBlank()) {
-      return McpHttpReply.JsonReply(
+      return errorReply(
+        idElement ?: JsonNull,
+        -32600,
+        "Permintaan tidak valid: metode wajib diisi.",
         statusCode = 400,
-        body = errorJson(idElement ?: JsonNull, -32600, "Invalid Request: missing method"),
       )
     }
 
     val paramsElement = root["params"]
     if (paramsElement != null && paramsElement !is JsonNull && paramsElement !is JsonObject) {
-      return McpHttpReply.JsonReply(
+      return errorReply(
+        idElement ?: JsonNull,
+        ToolDispatchErrorCode.INVALID_ARGUMENTS.jsonRpcCode,
+        "Parameter tidak valid: 'params' harus berupa objek JSON.",
         statusCode = 400,
-        body = errorJson(idElement ?: JsonNull, -32602, "Invalid params: expected JSON object"),
       )
     }
     val params = paramsElement as? JsonObject
@@ -69,11 +97,7 @@ class McpJsonRpcHandler(
         McpHttpReply.JsonReply(200, resultJson(idElement ?: JsonNull, buildJsonObject {}))
       method == "tools/list" -> handleToolsList(idElement ?: JsonNull)
       method == "tools/call" -> handleToolsCall(idElement ?: JsonNull, params)
-      else ->
-        McpHttpReply.JsonReply(
-          statusCode = 200,
-          body = errorJson(idElement ?: JsonNull, -32601, "Method not found: $method"),
-        )
+      else -> errorReply(idElement ?: JsonNull, -32601, "Metode JSON-RPC tidak ditemukan.")
     }
   }
 
@@ -124,21 +148,24 @@ class McpJsonRpcHandler(
   ): McpHttpReply.JsonReply {
     val toolName = (params?.get("name") as? JsonPrimitive)?.takeIf { it.isString }?.content
     if (toolName.isNullOrBlank()) {
-      return McpHttpReply.JsonReply(
-        statusCode = 200,
-        body = errorJson(id, -32602, "Invalid params: missing tool 'name'"),
-      )
+      return dispatchErrorReply(id, ToolDispatchErrorCode.INVALID_ARGUMENTS)
     }
 
     val rawArgs = params["arguments"]
     if (rawArgs != null && rawArgs !is JsonNull && rawArgs !is JsonObject) {
-      return McpHttpReply.JsonReply(
-        statusCode = 200,
-        body = errorJson(id, -32602, "Invalid params: 'arguments' must be a JSON object"),
-      )
+      return dispatchErrorReply(id, ToolDispatchErrorCode.INVALID_ARGUMENTS)
     }
 
-    return when (val dispatch = appRegistry.callTool(toolName, rawArgs as? JsonObject)) {
+    val dispatch =
+      try {
+        appRegistry.callTool(toolName, rawArgs as? JsonObject)
+      } catch (cancellation: CancellationException) {
+        throw cancellation
+      } catch (_: Exception) {
+        ToolDispatchResult.Error(ToolDispatchErrorCode.INTERNAL_ERROR)
+      }
+
+    return when (dispatch) {
       is ToolDispatchResult.Success -> {
         val resultObj =
           buildJsonObject {
@@ -157,13 +184,40 @@ class McpJsonRpcHandler(
             )
             put("isError", dispatch.result.isError)
           }
-        McpHttpReply.JsonReply(200, resultJson(id, resultObj))
+        McpHttpReply.JsonReply(
+          statusCode = 200,
+          body = resultJson(id, resultObj),
+          outcome = if (dispatch.result.isError) RequestOutcome.ERROR else RequestOutcome.SUCCESS,
+        )
       }
-      is ToolDispatchResult.AppInactive ->
-        McpHttpReply.JsonReply(200, errorJson(id, -32602, dispatch.message))
-      is ToolDispatchResult.NotFound ->
-        McpHttpReply.JsonReply(200, errorJson(id, -32602, dispatch.message))
+      is ToolDispatchResult.Error -> dispatchErrorReply(id, dispatch.code)
     }
+  }
+
+  private fun dispatchErrorReply(
+    id: JsonElement,
+    code: ToolDispatchErrorCode,
+  ): McpHttpReply.JsonReply {
+    return errorReply(
+      id = id,
+      code = code.jsonRpcCode,
+      message = code.userMessage,
+      outcome = if (code == ToolDispatchErrorCode.TIMEOUT) RequestOutcome.TIMEOUT else RequestOutcome.ERROR,
+    )
+  }
+
+  private fun errorReply(
+    id: JsonElement,
+    code: Int,
+    message: String,
+    statusCode: Int = 200,
+    outcome: RequestOutcome = RequestOutcome.ERROR,
+  ): McpHttpReply.JsonReply {
+    return McpHttpReply.JsonReply(
+      statusCode = statusCode,
+      body = errorJson(id, code, message),
+      outcome = outcome,
+    )
   }
 
   private fun resultJson(id: JsonElement, result: JsonObject): String {

@@ -105,6 +105,14 @@ Nilai port harus berada pada rentang `1..65535`. Jika tidak diberikan, aplikasi 
 
 Token melalui query string seperti `?token=...` atau `?access_token=...` ditolak. Untuk mengurangi kemungkinan token muncul pada log proxy atau tunnel, gunakan header `Authorization` jika client mendukungnya.
 
+### JSON-RPC dan ketahanan tool
+
+Setiap request MCP harus berupa satu objek JSON-RPC. Batch berupa array—termasuk batch kosong—belum didukung dan ditolak sebagai `Invalid Request` (`-32600`, HTTP 400); kirim setiap request sebagai POST terpisah. Error dispatch tool memakai kode JSON-RPC yang stabil dan pesan aman berbahasa Indonesia: input/tool/app tidak valid atau app nonaktif memakai `-32602`, kegagalan aplikasi/timeout memakai `-32000`, dan kesalahan internal tak terduga memakai `-32603`. Detail exception internal tidak dikirim ke client.
+
+Registry memberi setiap pemanggilan tool batas waktu default 30 detik. Aplikasi dapat menentukan timeout khusus; tool Termux yang menerima `timeout_seconds` mempertahankan batas tool tersebut hingga 300 detik. Timeout membatalkan coroutine yang menunggu, tetapi tidak menjamin operasi yang sudah diteruskan ke aplikasi lain dapat dibatalkan atau dibalik. Periksa hasil operasi ber-efek-samping sebelum mengulanginya.
+
+Log request lokal mencatat durasi, status HTTP, dan outcome (`Berhasil`, `Gagal`, atau `Waktu habis`) tanpa menyimpan argumen tool maupun detail exception.
+
 `/health` tidak memerlukan autentikasi karena ditujukan untuk health check. Ketika tunnel publik aktif, endpoint tersebut juga dapat terlihat dari URL publik.
 
 ## Keamanan dan model penggunaan
@@ -261,6 +269,7 @@ Test berada di `app/src/test/java/io/github/hafefrock/mcpbase/` dan mencakup ant
 - `TunnelTest`
 - `ZrokTunnelTest`
 - `BuiltInAppsTest`
+- `AppRegistryResilienceTest`
 
 Sebelum membuat pull request, jalankan unit test dan verifikasi working tree:
 

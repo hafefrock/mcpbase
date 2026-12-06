@@ -194,6 +194,20 @@ class TermuxMcpApp(
       ),
     )
 
+  override fun toolTimeoutMs(toolName: String, arguments: JsonObject?): Long? {
+    val defaultSeconds =
+      when (toolName) {
+        "run", "run_script" -> 30
+        "pkg_install" -> 90
+        "pkg_upgrade" -> 180
+        else -> return null
+      }
+    val requestedSeconds =
+      (arguments?.get("timeout_seconds") as? JsonPrimitive)?.intOrNull ?: defaultSeconds
+    // Keep the registry deadline just beyond the Termux bridge's own bounded wait.
+    return requestedSeconds.coerceIn(1, 300).toLong() * 1_000L + 2_000L
+  }
+
   override suspend fun callTool(toolName: String, arguments: JsonObject?): McpToolResult {
     return when (toolName) {
       "status" -> handleStatus()

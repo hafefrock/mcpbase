@@ -1,5 +1,8 @@
 <resources>
     <string name="app_name">McpBase</string>
+    <string name="request_log_outcome_success">Berhasil</string>
+    <string name="request_log_outcome_error">Gagal</string>
+    <string name="request_log_outcome_timeout">Waktu habis</string>
     <string name="nav_beranda">Beranda</string>
     <string name="nav_aplikasi">Aplikasi</string>
     <string name="nav_pengaturan">Pengaturan</string>

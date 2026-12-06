@@ -30,6 +30,7 @@ import io.github.hafefrock.mcpbase.apps.TermuxBridge
 import io.github.hafefrock.mcpbase.apps.TermuxExecutionResult
 import io.github.hafefrock.mcpbase.apps.TermuxMcpApp
 import io.github.hafefrock.mcpbase.apps.TermuxStatus
+import io.github.hafefrock.mcpbase.apps.ToolDispatchErrorCode
 import io.github.hafefrock.mcpbase.apps.ToolDispatchResult
 import io.github.hafefrock.mcpbase.apps.UsageStatsResult
 import io.github.hafefrock.mcpbase.server.ServerStatus
@@ -986,7 +987,10 @@ class BuiltInAppsTest {
     assertFalse("apps_list" in initialNames)
 
     val inactiveCall = registry.callTool("files_list", null)
-    assertTrue(inactiveCall is ToolDispatchResult.AppInactive)
+    assertEquals(
+      ToolDispatchErrorCode.APP_INACTIVE,
+      (inactiveCall as ToolDispatchResult.Error).code,
+    )
 
     assertTrue(registry.setAppActive(FilesMcpApp.ID, true))
     assertTrue(registry.setAppActive(ScreenMcpApp.ID, true))

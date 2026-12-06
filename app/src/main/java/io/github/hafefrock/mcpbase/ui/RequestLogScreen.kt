@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.hafefrock.mcpbase.R
 import io.github.hafefrock.mcpbase.server.RequestLogEntry
+import io.github.hafefrock.mcpbase.server.RequestOutcome
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
 import io.github.hafefrock.mcpbase.ui.theme.CyberShapes
 import io.github.hafefrock.mcpbase.ui.theme.JetBrainsMonoFontFamily
@@ -161,7 +162,15 @@ fun RequestLogScreen(
                   )
                   Spacer(modifier = Modifier.height(2.dp))
                   Text(
-                    text = "${entry.durationMs} ms",
+                    text =
+                      "${entry.durationMs} ms · " +
+                        stringResource(
+                          when (entry.outcome) {
+                            RequestOutcome.SUCCESS -> R.string.request_log_outcome_success
+                            RequestOutcome.ERROR -> R.string.request_log_outcome_error
+                            RequestOutcome.TIMEOUT -> R.string.request_log_outcome_timeout
+                          }
+                        ),
                     style =
                       if (isStylized) {
                         MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily)
@@ -173,7 +182,11 @@ fun RequestLogScreen(
                 }
 
                 val statusColor =
-                  if (entry.status in 200..299) colorScheme.primary else colorScheme.error
+                  if (entry.outcome == RequestOutcome.SUCCESS && entry.status in 200..299) {
+                    colorScheme.primary
+                  } else {
+                    colorScheme.error
+                  }
                 Text(
                   text = entry.status.toString(),
                   style =

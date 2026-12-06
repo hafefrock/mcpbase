@@ -6,12 +6,14 @@ import io.github.hafefrock.mcpbase.apps.McpApp
 import io.github.hafefrock.mcpbase.apps.McpToolContent
 import io.github.hafefrock.mcpbase.apps.McpToolDefinition
 import io.github.hafefrock.mcpbase.apps.McpToolResult
+import io.github.hafefrock.mcpbase.apps.ToolDispatchErrorCode
 import io.github.hafefrock.mcpbase.auth.BearerAndPathAuthGate
 import io.github.hafefrock.mcpbase.auth.InMemoryTokenStore
 import io.github.hafefrock.mcpbase.auth.TokenGenerator
 import io.github.hafefrock.mcpbase.server.McpHttpServer
 import io.github.hafefrock.mcpbase.server.McpProtocol
 import io.github.hafefrock.mcpbase.server.RequestLogBuffer
+import io.github.hafefrock.mcpbase.server.RequestOutcome
 import io.github.hafefrock.mcpbase.server.ServerStatus
 import io.github.hafefrock.mcpbase.server.configureMcpModule
 import io.ktor.client.request.get
@@ -25,6 +27,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
 import java.net.ServerSocket
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -273,6 +276,130 @@ class McpServerTest {
     assertEquals(HttpStatusCode.OK, inactiveCall.status)
     val errorObj = json.parseToJsonElement(inactiveCall.bodyAsText()).jsonObject["error"]!!.jsonObject
     assertEquals(-32602, errorObj["code"]!!.jsonPrimitive.content.toInt())
+  }
+
+  @Test
+  fun `tool exception and timeout return safe JSON-RPC errors and are logged`() = testApplication {
+    val token = TokenGenerator.generate()
+    val tokenStore = InMemoryTokenStore(token)
+    val authGate = BearerAndPathAuthGate(tokenStore)
+    val logBuffer = RequestLogBuffer()
+    val testTool = McpToolDefinition("run", "Test tool", buildJsonObject { put("type", "object") })
+    val throwingApp =
+      object : McpApp {
+        override val id = "throwing"
+        override val name = "Throwing"
+        override val tools = listOf(testTool)
+        override var isActive = true
+        override suspend fun callTool(toolName: String, arguments: JsonObject?): McpToolResult {
+          throw IllegalStateException("sensitive internal detail")
+        }
+      }
+    val slowApp =
+      object : McpApp {
+        override val id = "slow"
+        override val name = "Slow"
+        override val tools = listOf(testTool)
+        override var isActive = true
+        override suspend fun callTool(toolName: String, arguments: JsonObject?): McpToolResult {
+          delay(1_000L)
+          return McpToolResult(listOf(McpToolContent(text = "late")))
+        }
+      }
+    val registry = AppRegistry(listOf(throwingApp, slowApp), defaultToolTimeoutMs = 25L)
+    application { configureMcpModule(authGate, registry, logBuffer) }
+
+    val exceptionResponse =
+      client.post("/mcp") {
+        header(HttpHeaders.Authorization, "Bearer $token")
+        contentType(ContentType.Application.Json)
+        setBody("""{"jsonrpc":"2.0","id":61,"method":"tools/call","params":{"name":"throwing_run"}}""")
+      }
+    assertEquals(HttpStatusCode.OK, exceptionResponse.status)
+    val exceptionBodyText = exceptionResponse.bodyAsText()
+    val exceptionBody = json.parseToJsonElement(exceptionBodyText).jsonObject
+    val exception = exceptionBody["error"]!!.jsonObject
+    assertEquals(61, exceptionBody["id"]!!.jsonPrimitive.content.toInt())
+    assertEquals(-32000, exception["code"]!!.jsonPrimitive.content.toInt())
+    assertEquals(ToolDispatchErrorCode.APP_EXCEPTION.userMessage, exception["message"]!!.jsonPrimitive.content)
+    assertFalse(exceptionBodyText.contains("sensitive internal detail"))
+
+    val timeoutResponse =
+      client.post("/mcp") {
+        header(HttpHeaders.Authorization, "Bearer $token")
+        contentType(ContentType.Application.Json)
+        setBody("""{"jsonrpc":"2.0","id":62,"method":"tools/call","params":{"name":"slow_run"}}""")
+      }
+    assertEquals(HttpStatusCode.OK, timeoutResponse.status)
+    val timeoutBody = json.parseToJsonElement(timeoutResponse.bodyAsText()).jsonObject
+    val timeoutError = timeoutBody["error"]!!.jsonObject
+    assertEquals(-32000, timeoutError["code"]!!.jsonPrimitive.content.toInt())
+    assertEquals(ToolDispatchErrorCode.TIMEOUT.userMessage, timeoutError["message"]!!.jsonPrimitive.content)
+    assertEquals(RequestOutcome.TIMEOUT, logBuffer.entries().last().outcome)
+
+    val pingResponse =
+      client.post("/mcp") {
+        header(HttpHeaders.Authorization, "Bearer $token")
+        contentType(ContentType.Application.Json)
+        setBody("""{"jsonrpc":"2.0","id":63,"method":"ping"}""")
+      }
+    assertEquals(HttpStatusCode.OK, pingResponse.status)
+    assertTrue(json.parseToJsonElement(pingResponse.bodyAsText()).jsonObject.containsKey("result"))
+  }
+
+  @Test
+  fun `malformed JSON and batch JSON-RPC are explicitly rejected`() = testApplication {
+    val env = createEnv()
+    val token = env.tokenStore.getToken()!!
+    application { configureMcpModule(env.authGate, env.registry, env.logBuffer) }
+
+    val malformedResponse =
+      client.post("/mcp") {
+        header(HttpHeaders.Authorization, "Bearer $token")
+        contentType(ContentType.Application.Json)
+        setBody("{")
+      }
+    assertEquals(HttpStatusCode.BadRequest, malformedResponse.status)
+    val malformedError = json.parseToJsonElement(malformedResponse.bodyAsText()).jsonObject["error"]!!.jsonObject
+    assertEquals(-32700, malformedError["code"]!!.jsonPrimitive.content.toInt())
+    assertEquals("JSON tidak valid.", malformedError["message"]!!.jsonPrimitive.content)
+
+    val batchBodies =
+      listOf(
+        "[]",
+        "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}]",
+        "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"},{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"unknown\"}]",
+      )
+    for (body in batchBodies) {
+      val response =
+        client.post("/mcp") {
+          header(HttpHeaders.Authorization, "Bearer $token")
+          contentType(ContentType.Application.Json)
+          setBody(body)
+        }
+      assertEquals(HttpStatusCode.BadRequest, response.status)
+      val error = json.parseToJsonElement(response.bodyAsText()).jsonObject["error"]!!.jsonObject
+      assertEquals(-32600, error["code"]!!.jsonPrimitive.content.toInt())
+      assertTrue(error["message"]!!.jsonPrimitive.content.contains("Batch JSON-RPC tidak didukung"))
+    }
+  }
+
+  @Test
+  fun `invalid tool arguments use stable Indonesian JSON-RPC error`() = testApplication {
+    val env = createEnv()
+    val token = env.tokenStore.getToken()!!
+    application { configureMcpModule(env.authGate, env.registry, env.logBuffer) }
+
+    val response =
+      client.post("/mcp") {
+        header(HttpHeaders.Authorization, "Bearer $token")
+        contentType(ContentType.Application.Json)
+        setBody("""{"jsonrpc":"2.0","id":64,"method":"tools/call","params":{"name":"demo_ping","arguments":[]}}""")
+      }
+    assertEquals(HttpStatusCode.OK, response.status)
+    val error = json.parseToJsonElement(response.bodyAsText()).jsonObject["error"]!!.jsonObject
+    assertEquals(ToolDispatchErrorCode.INVALID_ARGUMENTS.jsonRpcCode, error["code"]!!.jsonPrimitive.content.toInt())
+    assertEquals(ToolDispatchErrorCode.INVALID_ARGUMENTS.userMessage, error["message"]!!.jsonPrimitive.content)
   }
 
   @Test

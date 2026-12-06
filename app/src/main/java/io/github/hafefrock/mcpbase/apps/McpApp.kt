@@ -31,5 +31,8 @@ interface McpApp {
   val tools: List<McpToolDefinition>
   var isActive: Boolean
 
+  /** Optional per-tool deadline; null uses the registry-wide default. */
+  fun toolTimeoutMs(toolName: String, arguments: JsonObject?): Long? = null
+
   suspend fun callTool(toolName: String, arguments: JsonObject?): McpToolResult
 }

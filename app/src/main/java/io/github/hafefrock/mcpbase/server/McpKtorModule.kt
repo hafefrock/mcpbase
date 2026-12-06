@@ -20,6 +20,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import io.ktor.util.AttributeKey
 import io.ktor.utils.io.readAvailable
 import java.io.ByteArrayOutputStream
 import kotlinx.serialization.json.buildJsonObject
@@ -31,6 +32,8 @@ private sealed class BodyReadResult {
   data object TooLarge : BodyReadResult()
 }
 
+private val RequestLogOutcomeKey = AttributeKey<RequestOutcome>("McpRequestLogOutcome")
+
 fun Application.configureMcpModule(
   authGate: AuthGate,
   appRegistry: AppRegistry,
@@ -41,9 +44,13 @@ fun Application.configureMcpModule(
   intercept(ApplicationCallPipeline.Monitoring) {
     val startNanos = System.nanoTime()
     var recordedStatus = 500
+    var recordedOutcome = RequestOutcome.ERROR
     try {
       proceed()
       recordedStatus = call.response.status()?.value ?: 404
+      recordedOutcome =
+        call.attributes.getOrNull(RequestLogOutcomeKey)
+          ?: if (recordedStatus in 200..299) RequestOutcome.SUCCESS else RequestOutcome.ERROR
     } finally {
       val durationMs = (System.nanoTime() - startNanos) / 1_000_000L
       logBuffer.record(
@@ -51,6 +58,7 @@ fun Application.configureMcpModule(
         rawPath = call.request.path(),
         status = recordedStatus,
         durationMs = durationMs,
+        outcome = recordedOutcome,
       )
     }
   }
@@ -144,12 +152,14 @@ private suspend fun handleMcpPost(
     is BodyReadResult.Success -> {
       when (val reply = jsonRpcHandler.handle(bodyResult.text)) {
         McpHttpReply.Accepted -> call.respond(HttpStatusCode.Accepted)
-        is McpHttpReply.JsonReply ->
+        is McpHttpReply.JsonReply -> {
+          call.attributes.put(RequestLogOutcomeKey, reply.outcome)
           call.respondText(
             text = reply.body,
             contentType = ContentType.Application.Json,
             status = HttpStatusCode.fromValue(reply.statusCode),
           )
+        }
       }
     }
   }
