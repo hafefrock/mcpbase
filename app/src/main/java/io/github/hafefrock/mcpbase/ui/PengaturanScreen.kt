@@ -487,6 +487,7 @@ fun PengaturanScreen(
   if (showZrokDialog) {
     var tokenDraft by remember { mutableStateOf("") }
     var nameDraft by remember(uiState.zrokName) { mutableStateOf(uiState.zrokName) }
+    var nameInvalid by remember { mutableStateOf(false) }
     AlertDialog(
       onDismissRequest = { showZrokDialog = false },
       containerColor = colorScheme.surface,
@@ -514,9 +515,19 @@ fun PengaturanScreen(
           )
           OutlinedTextField(
             value = nameDraft,
-            onValueChange = { nameDraft = it },
+            onValueChange = {
+              nameDraft = it
+              nameInvalid = false
+            },
             label = { Text(stringResource(R.string.pengaturan_zrok_name_label)) },
             placeholder = { Text(stringResource(R.string.zrok_name_placeholder)) },
+            isError = nameInvalid,
+            supportingText =
+              if (nameInvalid) {
+                { Text(stringResource(R.string.zrok_invalid_name_snackbar)) }
+              } else {
+                null
+              },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("zrok_name_dialog_input"),
           )
@@ -533,8 +544,14 @@ fun PengaturanScreen(
       confirmButton = {
         TextButton(
           onClick = {
-            showZrokDialog = false
-            onSaveZrokCredentials(tokenDraft, nameDraft)
+            // Nama diperiksa di sini supaya dialog (dan token yang sudah ditempel) tidak hilang
+            // ketika nama tidak valid.
+            if (ZrokTunnelProvider.isValidName(nameDraft.trim().lowercase())) {
+              showZrokDialog = false
+              onSaveZrokCredentials(tokenDraft, nameDraft)
+            } else {
+              nameInvalid = true
+            }
           },
           modifier = Modifier.heightIn(min = 48.dp).testTag("save_zrok_dialog_button"),
         ) {
