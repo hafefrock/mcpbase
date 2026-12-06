@@ -55,7 +55,9 @@ class AuthRateLimiter(
   }
 
   /** Successful authentication clears the corresponding temporary failure history. */
-  fun recordSuccess(fingerprint: String) = synchronized(lock) { failures.remove(fingerprint) }
+  fun recordSuccess(fingerprint: String) {
+    synchronized(lock) { failures.remove(fingerprint) }
+  }
 
   companion object {
     const val DEFAULT_MAX_ENTRIES = 256
