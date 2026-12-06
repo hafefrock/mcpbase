@@ -191,7 +191,7 @@ Kontrak dapat diimplementasikan oleh aplikasi Android terpisah tanpa bergantung 
 
 # Fase 3 — Registry Dinamis dan Adapter Eksternal
 
-Status implementasi: registry dinamis, adapter, cache descriptor pasif, riwayat discovery, dan notifikasi `tools/list_changed` sudah diimplementasikan. CI lulus untuk commit cache `878ab96`; perubahan riwayat discovery dan SSE pada working tree ini masih menunggu CI. Uji end-to-end dengan aplikasi connector pihak ketiga belum dilakukan.
+Status implementasi: registry dinamis, adapter, cache descriptor pasif, riwayat discovery, dan notifikasi `tools/list_changed` sudah diimplementasikan. GitHub Actions lulus pada commit `481888d`, termasuk `assembleDebug` dan `testDebugUnitTest`. Uji end-to-end dengan aplikasi connector pihak ketiga belum dilakukan.
 
 ## Tujuan
 
@@ -262,7 +262,7 @@ Catatan: snapshot hanya ditampilkan sebagai riwayat waktu/versi/jumlah tool. Isi
 
 ## Kriteria selesai
 
-Belum ditandai selesai: perubahan terbaru masih menunggu build/test GitHub Actions dan belum diuji end-to-end dengan aplikasi connector eksternal yang kompatibel. Validasi lokal terhalang Android SDK yang tidak tersedia; JDK sandbox juga tidak menyediakan `javac` untuk assemble.
+Belum ditandai selesai: kode berhasil dibuild dan unit test lulus di GitHub Actions, tetapi belum diuji end-to-end dengan aplikasi connector eksternal yang kompatibel. Validasi build lokal terhalang Android SDK yang tidak tersedia; JDK sandbox juga tidak menyediakan `javac` untuk assemble.
 
 ---
 
