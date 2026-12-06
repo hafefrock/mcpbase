@@ -268,26 +268,28 @@ Belum ditandai selesai: kode berhasil dibuild dan unit test lulus di GitHub Acti
 
 # Fase 4 — Paket Pemula untuk Pengembang Aplikasi
 
+Status implementasi: starter kit source-only sudah ditambahkan pada `docs/connector-template/` dan panduannya berada di `docs/CONNECTOR_STARTER_KIT.md`. Template mencakup AIDL v1, base bound service, contoh tool, metadata manifest, validasi argumen, error aman, cancellation, status, dan listener perubahan tool. Template belum menjadi modul Gradle terpisah; validasi build dan uji end-to-end dilakukan ketika aplikasi connector pertama dibuat.
+
 ## Tujuan
 
 Menyediakan pola resmi agar aplikasi lain dapat menambahkan connector dengan usaha minimal.
 
 ## Pekerjaan
 
-- [ ] Sediakan template `McpBoundService`.
-- [ ] Sediakan contoh binder atau interface IPC.
-- [ ] Sediakan contoh deklarasi service pada manifest.
-- [ ] Sediakan contoh metadata connector.
-- [ ] Sediakan contoh `listTools()`.
-- [ ] Sediakan contoh pemetaan nama tool ke fungsi aplikasi.
-- [ ] Sediakan contoh validasi argumen.
-- [ ] Sediakan contoh error result.
-- [ ] Sediakan contoh permission signature.
-- [ ] Sediakan contoh status service dan reconnect.
-- [ ] Sediakan README “Cara menyambungkan aplikasi”.
-- [ ] Sediakan checklist keamanan untuk pembuat connector.
+- [x] Sediakan template `McpBoundService`.
+- [x] Sediakan contoh binder atau interface IPC.
+- [x] Sediakan contoh deklarasi service pada manifest.
+- [x] Sediakan contoh metadata connector.
+- [x] Sediakan contoh `listTools()`.
+- [x] Sediakan contoh pemetaan nama tool ke fungsi aplikasi.
+- [x] Sediakan contoh validasi argumen.
+- [x] Sediakan contoh error result.
+- [x] Sediakan contoh permission signature.
+- [x] Sediakan contoh status service dan reconnect.
+- [x] Sediakan README “Cara menyambungkan aplikasi”.
+- [x] Sediakan checklist keamanan untuk pembuat connector.
 - [ ] Evaluasi modul/library bersama setelah minimal dua aplikasi menggunakan kontrak.
-- [ ] Sediakan test fixture atau fake connector untuk pengembangan lokal.
+- [x] Sediakan test fixture atau fake connector untuk pengembangan lokal.
 
 ## Kriteria selesai
 

@@ -1,0 +1,26 @@
+<service
+    android:name=".mcp.ExampleConnectorService"
+    android:exported="true"
+    android:label="Notes Connector">
+    <intent-filter>
+        <action android:name="com.hafefrock.mcpbase.MCP_TOOL_SERVICE" />
+    </intent-filter>
+    <meta-data
+        android:name="com.hafefrock.mcpbase.connector.ID"
+        android:value="notes-example" />
+    <meta-data
+        android:name="com.hafefrock.mcpbase.connector.APP_NAME"
+        android:value="com.example.notesconnector" />
+    <meta-data
+        android:name="com.hafefrock.mcpbase.connector.CONTRACT_VERSION"
+        android:value="1" />
+    <meta-data
+        android:name="com.hafefrock.mcpbase.connector.DISPLAY_NAME"
+        android:value="Notes Connector" />
+    <meta-data
+        android:name="com.hafefrock.mcpbase.connector.CAPABILITIES"
+        android:value="tools,status,cancel" />
+    <meta-data
+        android:name="com.hafefrock.mcpbase.connector.REQUIRES_APPROVAL"
+        android:value="true" />
+</service>

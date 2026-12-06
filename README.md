@@ -212,7 +212,9 @@ Untuk integrasi Termux, pastikan Termux terpasang dari sumber yang kompatibel, p
 5. Daftarkan instance di `McpBaseContainer.kt`.
 6. Tambahkan unit test untuk input valid, input invalid, state, dan operasi yang memiliki efek samping.
 
-Untuk kontrak aplikasi Android eksternal (AIDL v1, metadata manifest, format JSON, batas payload, trust, dan penamaan tool), lihat [Spesifikasi External Connector v1](docs/EXTERNAL_CONNECTOR_CONTRACT.md). Discovery dan adapter Binder belum menjadi bagian implementasi saat ini.
+Untuk kontrak aplikasi Android eksternal (AIDL v1, metadata manifest, format JSON, batas payload, trust, dan penamaan tool), lihat [Spesifikasi External Connector v1](docs/EXTERNAL_CONNECTOR_CONTRACT.md). Discovery dan adapter Binder Fase 3 sudah tersedia, tetapi uji end-to-end dengan aplikasi connector terpisah masih menjadi pekerjaan lanjutan.
+
+Untuk membuat connector pertama tanpa menyalin implementasi internal McpBase, gunakan [Connector Starter Kit](docs/CONNECTOR_STARTER_KIT.md). Paket tersebut berisi salinan AIDL v1, base `McpBoundService`, contoh `ping`/`echo`, metadata manifest, validasi argumen, error aman, cancellation, dan panduan lifecycle.
 
 Contoh minimal:
 
