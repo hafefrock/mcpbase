@@ -11,6 +11,8 @@ import io.github.hafefrock.mcpbase.apps.McpAppSummary
 import io.github.hafefrock.mcpbase.apps.ScreenMcpApp
 import io.github.hafefrock.mcpbase.apps.TermuxMcpApp
 import io.github.hafefrock.mcpbase.auth.TokenGenerator
+import io.github.hafefrock.mcpbase.connector.ExternalConnectorCandidate
+import io.github.hafefrock.mcpbase.connector.ExternalConnectorDiscoveryUiState
 import io.github.hafefrock.mcpbase.server.RequestLogEntry
 import io.github.hafefrock.mcpbase.server.ServerState
 import io.github.hafefrock.mcpbase.server.ServerStatus
@@ -79,6 +81,7 @@ data class McpBaseUiState(
   val connectionTestResult: ConnectionTestResult? = null,
   val selectedTheme: AppTheme = AppTheme.DEFAULT,
   val wakeLockEnabled: Boolean = false,
+  val externalConnectorDiscoveryUiState: ExternalConnectorDiscoveryUiState = ExternalConnectorDiscoveryUiState(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -152,7 +155,8 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
       coreStateFlow,
       tunnelSliceFlow,
       miscUiSliceFlow,
-    ) { core, tunnel, misc ->
+      container.externalConnectorManager.discoveryState,
+    ) { core, tunnel, misc, externalConnectorDiscoveryUiState ->
       McpBaseUiState(
         serverState = core.serverState,
         maskedToken = core.maskedToken,
@@ -171,6 +175,7 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
         connectionTestResult = misc.connectionTestResult,
         selectedTheme = misc.selectedTheme,
         wakeLockEnabled = misc.wakeLockEnabled,
+        externalConnectorDiscoveryUiState = externalConnectorDiscoveryUiState,
       )
     }.stateIn(
       scope = viewModelScope,
@@ -188,6 +193,7 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
           tunnelState = container.tunnelRegistry.selectedProvider.value.state.value,
           zrokHasToken = container.zrokCredentialStore.info.value.hasToken,
           zrokName = container.zrokCredentialStore.info.value.name,
+          externalConnectorDiscoveryUiState = container.externalConnectorManager.discoveryState.value,
         ),
     )
 
@@ -276,6 +282,51 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
 
   fun setAppActive(appId: String, active: Boolean) {
     container.appRegistry.setAppActive(appId, active)
+  }
+
+  fun scanExternalConnectors() {
+    viewModelScope.launch {
+      runCatching { container.externalConnectorManager.refresh() }
+        .onFailure { _events.tryEmit(it.message ?: "Gagal memindai connector eksternal.") }
+    }
+  }
+
+  fun approveExternalConnector(candidate: ExternalConnectorCandidate) {
+    viewModelScope.launch {
+      val approved =
+        runCatching { container.externalConnectorManager.approveAndEnable(candidate) }
+          .getOrElse {
+            _events.tryEmit(it.message ?: "Gagal menyetujui connector eksternal.")
+            return@launch
+          }
+      if (!approved) _events.tryEmit("Connector tidak dapat diaktifkan. Pindai ulang dan periksa identitasnya.")
+    }
+  }
+
+  fun rejectExternalConnector(connectorId: String) {
+    viewModelScope.launch {
+      runCatching { container.externalConnectorManager.reject(connectorId) }
+        .onFailure { _events.tryEmit(it.message ?: "Gagal menolak connector eksternal.") }
+    }
+  }
+
+  fun revokeExternalConnector(connectorId: String) {
+    viewModelScope.launch {
+      runCatching { container.externalConnectorManager.revoke(connectorId) }
+        .onFailure { _events.tryEmit(it.message ?: "Gagal mencabut persetujuan connector.") }
+    }
+  }
+
+  fun setExternalConnectorEnabled(connectorId: String, enabled: Boolean) {
+    viewModelScope.launch {
+      val updated =
+        runCatching { container.externalConnectorManager.setEnabled(connectorId, enabled) }
+          .getOrElse {
+            _events.tryEmit(it.message ?: "Gagal mengubah status connector eksternal.")
+            return@launch
+          }
+      if (!updated) _events.tryEmit("Connector tidak dapat diubah; persetujuan dan identitas perlu diperiksa.")
+    }
   }
 
   fun onSafFolderSelected(uri: Uri, successMessage: (String) -> String) {

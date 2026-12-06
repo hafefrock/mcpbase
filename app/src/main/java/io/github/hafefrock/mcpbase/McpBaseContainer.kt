@@ -20,6 +20,8 @@ import io.github.hafefrock.mcpbase.auth.AuthGate
 import io.github.hafefrock.mcpbase.auth.BearerAndPathAuthGate
 import io.github.hafefrock.mcpbase.auth.EncryptedTokenStore
 import io.github.hafefrock.mcpbase.auth.TokenStore
+import io.github.hafefrock.mcpbase.connector.DataStoreExternalConnectorApprovalStore
+import io.github.hafefrock.mcpbase.connector.ExternalConnectorManager
 import io.github.hafefrock.mcpbase.server.McpHttpServer
 import io.github.hafefrock.mcpbase.server.McpProtocol
 import io.github.hafefrock.mcpbase.server.RequestLogBuffer
@@ -81,6 +83,13 @@ class McpBaseContainer(
           InstalledAppsMcpApp(installedAppsBridge),
         )
     )
+  val externalConnectorApprovalStore = DataStoreExternalConnectorApprovalStore(appContext)
+  val externalConnectorManager =
+    ExternalConnectorManager(
+      context = appContext,
+      appRegistry = appRegistry,
+      approvalStore = externalConnectorApprovalStore,
+    )
   val logBuffer: RequestLogBuffer = RequestLogBuffer()
   val mcpHttpServer: McpHttpServer =
     McpHttpServer(
@@ -130,5 +139,6 @@ class McpBaseContainer(
 
   init {
     tokenStore.getOrCreateToken()
+    externalConnectorManager.refreshInBackground()
   }
 }

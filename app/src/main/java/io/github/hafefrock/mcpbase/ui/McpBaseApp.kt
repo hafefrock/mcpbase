@@ -83,6 +83,7 @@ fun McpBaseApp(
     val observer = LifecycleEventObserver { _, event ->
       if (event == Lifecycle.Event.ON_RESUME) {
         viewModel.refreshSpecialPermissions()
+        viewModel.scanExternalConnectors()
       }
     }
     lifecycleOwner.lifecycle.addObserver(observer)
@@ -157,8 +158,6 @@ fun McpBaseApp(
   val manualUrlSavedMsg = stringResource(R.string.manual_url_saved_snackbar)
   val zrokSavedMsg = stringResource(R.string.zrok_saved_snackbar)
   val zrokInvalidNameMsg = stringResource(R.string.zrok_invalid_name_snackbar)
-  val addAppPlaceholderMsg = stringResource(R.string.aplikasi_add_placeholder)
-
   McpBaseTheme(appTheme = uiState.selectedTheme) {
     Box(modifier = Modifier.fillMaxSize()) {
       if (showRequestLogs) {
@@ -337,11 +336,21 @@ fun McpBaseApp(
                 apps = uiState.apps,
                 selectedSafFolderName = uiState.selectedSafFolderName,
                 allFilesGranted = uiState.specialPermissions.allFilesGranted,
-                onToggleApp = viewModel::setAppActive,
-                onPickSafFolder = { safFolderPickerLauncher.launch(null) },
-                onAddAppClick = {
-                  scope.launch { snackbarHostState.showSnackbar(addAppPlaceholderMsg) }
+                externalConnectorDiscoveryUiState = uiState.externalConnectorDiscoveryUiState,
+                onToggleApp = { app, active ->
+                  if (app.isExternal) {
+                    viewModel.setExternalConnectorEnabled(app.id, active)
+                  } else {
+                    viewModel.setAppActive(app.id, active)
+                  }
                 },
+                onPickSafFolder = { safFolderPickerLauncher.launch(null) },
+                onAddAppClick = viewModel::scanExternalConnectors,
+                onApproveExternalConnector = viewModel::approveExternalConnector,
+                onRejectExternalConnector = { candidate ->
+                  viewModel.rejectExternalConnector(candidate.connectorId)
+                },
+                onRevokeExternalConnector = viewModel::revokeExternalConnector,
               )
             McpTab.PENGATURAN ->
               PengaturanScreen(

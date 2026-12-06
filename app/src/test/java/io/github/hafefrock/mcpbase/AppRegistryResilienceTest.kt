@@ -35,7 +35,15 @@ class AppRegistryResilienceTest {
     },
   ) : McpApp {
     override val name: String = "Test"
-    override val tools: List<McpToolDefinition> =
+    override var isExternal: Boolean = false
+    override var packageName: String? = null
+    override var versionName: String? = null
+    override var signerSha256: String? = null
+    override var capabilities: Set<String> = emptySet()
+    override var connectionStatus: String? = null
+    override var connectionReason: String? = null
+    override var isTrusted: Boolean = true
+    private var currentTools: List<McpToolDefinition> =
       listOf(
         McpToolDefinition(
           name = "run",
@@ -43,6 +51,15 @@ class AppRegistryResilienceTest {
           inputSchema = buildJsonObject { put("type", "object") },
         )
       )
+    var failWhenReadingTools: Boolean = false
+    override var tools: List<McpToolDefinition>
+      get() {
+        check(!failWhenReadingTools) { "descriptor failure detail" }
+        return currentTools
+      }
+      set(value) {
+        currentTools = value
+      }
 
     override suspend fun callTool(toolName: String, arguments: JsonObject?): McpToolResult {
       return action(toolName, arguments)
@@ -141,5 +158,94 @@ class AppRegistryResilienceTest {
       1,
       results.count { it == ToolDispatchResult.Error(ToolDispatchErrorCode.APP_EXCEPTION) },
     )
+  }
+
+  @Test
+  fun `unregister removes app summary and tools and returns false when absent`() {
+    val registry = AppRegistry(listOf(TestApp()))
+    val initialRevision = registry.toolsRevision.value
+
+    assertTrue(registry.unregister("test"))
+    assertFalse(registry.unregister("test"))
+    assertTrue(registry.appsState.value.isEmpty())
+    assertTrue(registry.listActiveTools().isEmpty())
+    assertEquals(initialRevision + 1L, registry.toolsRevision.value)
+  }
+
+  @Test
+  fun `refresh republishes changed descriptors without toggling app state`() {
+    val app = TestApp()
+    val registry = AppRegistry(listOf(app))
+    val initialRevision = registry.toolsRevision.value
+    val updatedTool =
+      McpToolDefinition(
+        name = "inspect",
+        description = "Inspect updated resource",
+        inputSchema = buildJsonObject { put("type", "object") },
+      )
+    app.tools = listOf(updatedTool)
+
+    assertTrue(registry.refreshApp("test"))
+
+    assertTrue(registry.appsState.value.single().isActive)
+    assertEquals(listOf("test_inspect"), registry.appsState.value.single().tools)
+    assertEquals(listOf(updatedTool.copy(name = "test_inspect")), registry.listActiveTools())
+    assertEquals(initialRevision + 1L, registry.toolsRevision.value)
+  }
+
+  @Test
+  fun `refresh of unknown app does not alter revision or published snapshots`() {
+    val registry = AppRegistry(listOf(TestApp()))
+    val revision = registry.toolsRevision.value
+    val apps = registry.appsState.value
+    val tools = registry.listActiveTools()
+
+    assertFalse(registry.notifyAppChanged("unknown"))
+
+    assertEquals(revision, registry.toolsRevision.value)
+    assertEquals(apps, registry.appsState.value)
+    assertEquals(tools, registry.listActiveTools())
+  }
+
+  @Test
+  fun `refresh contains descriptor errors and keeps prior snapshot`() {
+    val app = TestApp()
+    val registry = AppRegistry(listOf(app))
+    val revision = registry.toolsRevision.value
+    val apps = registry.appsState.value
+    val tools = registry.listActiveTools()
+    app.failWhenReadingTools = true
+
+    assertFalse(registry.refreshApp("test"))
+
+    assertEquals(revision, registry.toolsRevision.value)
+    assertEquals(apps, registry.appsState.value)
+    assertEquals(tools, registry.listActiveTools())
+  }
+
+  @Test
+  fun `refresh publishes external app metadata to summary`() {
+    val app = TestApp()
+    val registry = AppRegistry(listOf(app))
+    app.isExternal = true
+    app.packageName = "example.external"
+    app.versionName = "2.1"
+    app.signerSha256 = "abc123"
+    app.capabilities = setOf("read", "write")
+    app.connectionStatus = "connected"
+    app.connectionReason = "approved"
+    app.isTrusted = false
+
+    assertTrue(registry.refreshApp("test"))
+
+    val summary = registry.appsState.value.single()
+    assertTrue(summary.isExternal)
+    assertEquals("example.external", summary.packageName)
+    assertEquals("2.1", summary.versionName)
+    assertEquals("abc123", summary.signerSha256)
+    assertEquals(setOf("read", "write"), summary.capabilities)
+    assertEquals("connected", summary.connectionStatus)
+    assertEquals("approved", summary.connectionReason)
+    assertFalse(summary.isTrusted)
   }
 }

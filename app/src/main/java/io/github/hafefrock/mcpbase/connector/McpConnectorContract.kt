@@ -1,6 +1,7 @@
 package io.github.hafefrock.mcpbase.connector
 
 import java.util.Locale
+import java.util.ArrayDeque
 
 /** Public constants and deterministic validation rules for external MCP connectors. */
 object McpConnectorContract {
@@ -84,4 +85,37 @@ object McpConnectorContract {
       "$fieldName melebihi batas $maxBytes byte UTF-8"
     }
   }
+
+  /** Rejects malformed or excessively nested JSON before handing it to a recursive parser. */
+  fun requireJsonNestingWithinLimit(value: String, maxDepth: Int = MAX_JSON_NESTING) {
+    require(maxDepth > 0) { "Batas kedalaman JSON harus lebih besar dari nol." }
+    val brackets = ArrayDeque<Char>()
+    var inString = false
+    var escaped = false
+    for (char in value) {
+      if (inString) {
+        if (escaped) escaped = false
+        else if (char == '\\') escaped = true
+        else if (char == '"') inString = false
+      } else {
+        when (char) {
+          '"' -> inString = true
+          '{', '[' -> {
+            brackets.push(char)
+            require(brackets.size <= maxDepth) { "Descriptor JSON terlalu bertingkat." }
+          }
+          '}', ']' -> {
+            require(brackets.isNotEmpty()) { "Struktur JSON tidak seimbang." }
+            val opening = brackets.pop()
+            require((opening == '{' && char == '}') || (opening == '[' && char == ']')) {
+              "Struktur JSON tidak seimbang."
+            }
+          }
+        }
+      }
+    }
+    require(brackets.isEmpty() && !inString) { "Struktur JSON tidak seimbang." }
+  }
+
+  private const val MAX_JSON_NESTING = 64
 }

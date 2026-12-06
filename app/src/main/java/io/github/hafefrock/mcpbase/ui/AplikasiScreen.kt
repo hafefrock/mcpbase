@@ -18,14 +18,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +42,8 @@ import androidx.compose.ui.unit.sp
 import io.github.hafefrock.mcpbase.R
 import io.github.hafefrock.mcpbase.apps.FilesMcpApp
 import io.github.hafefrock.mcpbase.apps.McpAppSummary
+import io.github.hafefrock.mcpbase.connector.ExternalConnectorCandidate
+import io.github.hafefrock.mcpbase.connector.ExternalConnectorDiscoveryUiState
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
 import io.github.hafefrock.mcpbase.ui.theme.CyberShapes
 import io.github.hafefrock.mcpbase.ui.theme.JetBrainsMonoFontFamily
@@ -48,15 +56,20 @@ fun AplikasiScreen(
   apps: List<McpAppSummary>,
   selectedSafFolderName: String?,
   allFilesGranted: Boolean,
-  onToggleApp: (String, Boolean) -> Unit,
+  externalConnectorDiscoveryUiState: ExternalConnectorDiscoveryUiState,
+  onToggleApp: (McpAppSummary, Boolean) -> Unit,
   onPickSafFolder: () -> Unit,
   onAddAppClick: () -> Unit,
+  onApproveExternalConnector: (ExternalConnectorCandidate) -> Unit,
+  onRejectExternalConnector: (ExternalConnectorCandidate) -> Unit,
+  onRevokeExternalConnector: (String) -> Unit,
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val theme = LocalAppTheme.current
   val isCyberpunk = theme == AppTheme.CYBERPUNK
   val isHacker = theme == AppTheme.HACKER
   val isStylized = isCyberpunk || isHacker
+  var candidateForConsent by remember { mutableStateOf<ExternalConnectorCandidate?>(null) }
 
   Box(
     modifier = Modifier.fillMaxSize().themeAtmosphereBackground(theme = theme, colorScheme = colorScheme),
@@ -143,11 +156,16 @@ fun AplikasiScreen(
                     selectedSafFolderName = if (isFilesApp) selectedSafFolderName else null,
                     allFilesGranted = if (isFilesApp) allFilesGranted else false,
                     onRowClick = if (isFilesApp) onPickSafFolder else null,
+                    onRevokeApproval = if (app.isExternal && app.isTrusted) {
+                      { onRevokeExternalConnector(app.id) }
+                    } else {
+                      null
+                    },
                     onToggleActive = { active ->
                       if (isFilesApp && active && selectedSafFolderName == null && !allFilesGranted) {
                         onPickSafFolder()
                       } else {
-                        onToggleApp(app.id, active)
+                        onToggleApp(app, active)
                       }
                     },
                   )
@@ -163,8 +181,17 @@ fun AplikasiScreen(
           }
         }
 
+        item(key = "external_discovery") {
+          ExternalConnectorDiscoverySection(
+            state = externalConnectorDiscoveryUiState,
+            theme = theme,
+            onApprove = { candidateForConsent = it },
+            onReject = onRejectExternalConnector,
+          )
+        }
+
         item(key = "add_button") {
-          val addLabel = stringResource(R.string.aplikasi_add_button)
+          val addLabel = "Pindai connector eksternal"
           OutlinedButton(
             onClick = onAddAppClick,
             shape = CyberShapes.button(theme),
@@ -207,6 +234,114 @@ fun AplikasiScreen(
       }
     }
   }
+
+  candidateForConsent?.let { candidate ->
+    AlertDialog(
+      onDismissRequest = { candidateForConsent = null },
+      title = { Text("Setujui connector eksternal?") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text("Nama: ${candidate.displayName}")
+          Text("Package: ${candidate.packageName}")
+          Text("Versi: ${candidate.versionName} (${candidate.versionCode})")
+          Text("Signer SHA-256: ${candidate.signerSha256}")
+          Text("Capabilities: ${candidate.capabilities.sorted().joinToString().ifBlank { "Tidak dicantumkan" }}")
+          Text(
+            text =
+              "Peringatan: connector eksternal dapat menjalankan kode dan melakukan aksi sesuai tool yang disediakannya. Setujui hanya jika Anda mempercayai aplikasi dan signer ini.",
+            color = colorScheme.error,
+          )
+        }
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            candidateForConsent = null
+            onApproveExternalConnector(candidate)
+          },
+        ) {
+          Text("Saya setuju dan aktifkan")
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { candidateForConsent = null }) { Text("Batal") }
+      },
+    )
+  }
+}
+
+@Composable
+private fun ExternalConnectorDiscoverySection(
+  state: ExternalConnectorDiscoveryUiState,
+  theme: AppTheme,
+  onApprove: (ExternalConnectorCandidate) -> Unit,
+  onReject: (ExternalConnectorCandidate) -> Unit,
+) {
+  val colorScheme = MaterialTheme.colorScheme
+  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Text(
+      text = "Connector eksternal yang ditemukan",
+      style = MaterialTheme.typography.titleMedium,
+      color = colorScheme.onSurface,
+    )
+    if (state.isScanning) {
+      Text("Sedang memindai aplikasi dan memvalidasi identitas…", color = colorScheme.primary)
+    }
+    val result = state.result
+    if (result == null && !state.isScanning) {
+      Text(
+        "Belum ada hasil pemindaian. Ketuk tombol pindai untuk mencari connector.",
+        style = MaterialTheme.typography.bodySmall,
+        color = colorScheme.onSurfaceVariant,
+      )
+    }
+    result?.candidates?.forEach { candidate ->
+      val issueReason = result.issues.firstOrNull {
+        it.packageName == candidate.packageName || it.connectorId == candidate.connectorId
+      }?.reason
+      Surface(
+        color = colorScheme.surface,
+        shape = CyberShapes.card(theme),
+        border = BorderStroke(1.dp, colorScheme.outline),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(16.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Text(candidate.displayName, style = MaterialTheme.typography.titleSmall)
+          Text("Package: ${candidate.packageName}", style = MaterialTheme.typography.bodySmall)
+          Text("Versi: ${candidate.versionName} (${candidate.versionCode})", style = MaterialTheme.typography.bodySmall)
+          Text("Signer SHA-256: ${candidate.signerSha256}", style = MaterialTheme.typography.bodySmall)
+          Text(
+            "Capabilities: ${candidate.capabilities.sorted().joinToString().ifBlank { "Tidak dicantumkan" }}",
+            style = MaterialTheme.typography.bodySmall,
+          )
+          issueReason?.let { Text("Issue: $it", color = colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { onApprove(candidate) }) { Text("Tinjau persetujuan") }
+            TextButton(onClick = { onReject(candidate) }) { Text("Tolak") }
+          }
+        }
+      }
+    }
+    result?.issues?.forEach { issue ->
+      Surface(
+        color = colorScheme.errorContainer,
+        shape = CyberShapes.card(theme),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text("Tidak dapat digunakan: ${issue.packageName.ifBlank { "Package tidak diketahui" }}")
+          issue.connectorId?.let { Text("Connector: $it", style = MaterialTheme.typography.bodySmall) }
+          Text(issue.reason, color = colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
+        }
+      }
+    }
+    if (result != null && result.candidates.isEmpty() && result.issues.isEmpty() && !state.isScanning) {
+      Text("Tidak ada connector eksternal yang ditemukan.", color = colorScheme.onSurfaceVariant)
+    }
+  }
 }
 
 @Composable
@@ -216,6 +351,7 @@ private fun AppRow(
   selectedSafFolderName: String?,
   allFilesGranted: Boolean,
   onRowClick: (() -> Unit)?,
+  onRevokeApproval: (() -> Unit)?,
   onToggleActive: (Boolean) -> Unit,
 ) {
   val colorScheme = MaterialTheme.colorScheme
@@ -310,11 +446,45 @@ private fun AppRow(
           },
         color = colorScheme.onSurfaceVariant,
       )
+      if (app.isExternal) {
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+          text = "Package: ${app.packageName.orEmpty()} · Versi: ${app.versionName ?: "?"}",
+          style = MaterialTheme.typography.bodySmall,
+          color = colorScheme.onSurfaceVariant,
+        )
+        Text(
+          text = "Fingerprint SHA-256: ${app.signerSha256 ?: "Tidak tersedia"}",
+          style = MaterialTheme.typography.bodySmall,
+          color = colorScheme.onSurfaceVariant,
+        )
+        Text(
+          text = "Capabilities: ${app.capabilities.sorted().joinToString().ifBlank { "Tidak dicantumkan" }}",
+          style = MaterialTheme.typography.bodySmall,
+          color = colorScheme.onSurfaceVariant,
+        )
+        Text(
+          text = "Status: ${app.connectionStatus ?: "tidak diketahui"} · ${app.tools.size} tools",
+          style = MaterialTheme.typography.bodySmall,
+          color = if (app.isActive) colorScheme.primary else colorScheme.onSurfaceVariant,
+        )
+        app.connectionReason?.let { reason ->
+          Text(
+            text = "Alasan: $reason",
+            style = MaterialTheme.typography.bodySmall,
+            color = colorScheme.error,
+          )
+        }
+        if (onRevokeApproval != null) {
+          TextButton(onClick = onRevokeApproval) { Text("Cabut persetujuan") }
+        }
+      }
     }
 
     Switch(
       checked = app.isActive,
       onCheckedChange = onToggleActive,
+      enabled = !app.isExternal || app.isTrusted || app.isActive,
       colors =
         SwitchDefaults.colors(
           checkedThumbColor = colorScheme.background,

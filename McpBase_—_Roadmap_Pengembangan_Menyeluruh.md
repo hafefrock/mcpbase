@@ -37,20 +37,14 @@ Tujuan arsitektur akhirnya:
 
 ### 2.2 Kekurangan utama
 
-- Exception dari tool belum ditangani secara terpusat.
-- Belum ada timeout global di registry.
-- Belum ada keputusan batch JSON-RPC.
-- `McpApp.tools` masih statis.
-- Belum ada `unregister()` dan `listChanged` dinamis.
-- Belum ada bound service connector eksternal.
-- Belum ada discovery aplikasi melalui `PackageManager`.
-- Tombol “Tambah aplikasi” masih placeholder.
-- Belum ada kontrol per tool.
+- Notifikasi MCP server-initiated `tools/list_changed` belum didukung; perubahan registry terlihat melalui revision internal dan daftar tool pada request berikutnya.
+- Snapshot connector yang pernah ditemukan belum disimpan.
+- Belum ada kontrol dan persetujuan granular per tool.
 - Belum ada rate limiting atau pembatasan percobaan token gagal.
-- Belum ada package allowlist/signature permission untuk connector.
 - Belum ada workflow release signed APK dan GitHub Releases.
 - Nomor versi masih berada di lebih dari satu sumber.
-- Test belum dapat dijalankan di sandbox karena Android SDK tidak tersedia.
+- Belum ada aplikasi connector pihak ketiga untuk validasi end-to-end.
+- Test/build Android tidak dapat dijalankan di sandbox ini karena Android SDK tidak tersedia; `javac` juga tidak tersedia untuk assemble.
 
 ## 3. Prinsip Teknis dan Keamanan
 
@@ -199,6 +193,8 @@ Kontrak dapat diimplementasikan oleh aplikasi Android terpisah tanpa bergantung 
 
 # Fase 3 — Registry Dinamis dan Adapter Eksternal
 
+Status implementasi: pekerjaan kode utama sudah dibuat; build Android dan uji dengan connector pihak ketiga belum dapat diverifikasi di lingkungan ini. Checklist di bawah hanya menandai yang benar-benar diimplementasikan.
+
 ## Tujuan
 
 Membuat McpBase mampu menemukan, mendaftarkan, menghubungkan, dan menghapus aplikasi eksternal secara umum.
@@ -207,64 +203,66 @@ Membuat McpBase mampu menemukan, mendaftarkan, menghubungkan, dan menghapus apli
 
 ### 3.1 Registry
 
-- [ ] Jadikan daftar tool dapat diperbarui secara aman.
-- [ ] Tambahkan `AppRegistry.unregister()`.
-- [ ] Tambahkan state koneksi aplikasi.
-- [ ] Bedakan app terdaftar, app tersedia, app terhubung, app aktif, dan app error.
-- [ ] Gunakan StateFlow atau mekanisme observable yang konsisten.
-- [ ] Publikasikan perubahan daftar tool.
+- [x] Jadikan daftar tool dapat diperbarui secara aman.
+- [x] Tambahkan `AppRegistry.unregister()`.
+- [x] Tambahkan state koneksi aplikasi.
+- [x] Bedakan app terdaftar, app tersedia, app terhubung, app aktif, dan app error.
+- [x] Gunakan StateFlow atau mekanisme observable yang konsisten.
+- [x] Publikasikan perubahan daftar tool/revision secara observable.
 - [ ] Aktifkan `listChanged` jika protokol MCP yang digunakan mendukungnya.
+
+Catatan: server MCP saat ini belum mendukung notifikasi server-initiated `tools/list_changed`; kemampuan ini tidak diiklankan.
 
 ### 3.2 `ExternalMcpApp`
 
-- [ ] Buat adapter umum yang mengimplementasikan `McpApp`.
-- [ ] Adapter harus mengelola binder connection.
-- [ ] Adapter harus melakukan discovery/list tools.
-- [ ] Adapter harus meneruskan `callTool()` melalui kontrak eksternal.
-- [ ] Adapter harus menerapkan timeout Fase 1.
-- [ ] Adapter harus menerjemahkan binder failure ke error model terpusat.
-- [ ] Adapter harus mendeteksi service disconnect.
-- [ ] Adapter harus mencoba reconnect dengan backoff terbatas.
+- [x] Buat adapter umum yang mengimplementasikan `McpApp`.
+- [x] Adapter harus mengelola binder connection.
+- [x] Adapter harus melakukan discovery/list tools.
+- [x] Adapter harus meneruskan `callTool()` melalui kontrak eksternal.
+- [x] Adapter harus menerapkan timeout Fase 1.
+- [x] Adapter harus menerjemahkan binder failure ke error model terpusat.
+- [x] Adapter harus mendeteksi service disconnect.
+- [x] Adapter harus mencoba reconnect dengan backoff terbatas.
 
 ### 3.3 Discovery `PackageManager`
 
-- [ ] Cari service berdasarkan action resmi.
-- [ ] Validasi metadata manifest.
-- [ ] Verifikasi package dan signature.
-- [ ] Hindari duplikasi connector.
+- [x] Cari service berdasarkan action resmi.
+- [x] Validasi metadata manifest.
+- [x] Verifikasi package dan signature.
+- [x] Hindari duplikasi connector.
 - [ ] Simpan snapshot connector yang pernah ditemukan.
-- [ ] Hapus atau tandai connector yang sudah di-uninstall.
+- [x] Hapus atau tandai connector yang sudah di-uninstall.
 
 ### 3.4 Cache dan persistensi
 
 - [ ] Cache daftar tool dengan timestamp dan versi connector.
-- [ ] Jangan mengekspos cache lama jika connector tidak tervalidasi.
-- [ ] Simpan status enable/disable pengguna.
-- [ ] Pulihkan pilihan pengguna setelah restart aplikasi.
-- [ ] Invalidasi cache saat versi atau daftar tool berubah.
+- [x] Jangan mengekspos cache lama jika connector tidak tervalidasi.
+- [x] Simpan status enable/disable pengguna.
+- [x] Pulihkan pilihan pengguna setelah restart aplikasi.
+- [x] Invalidasi descriptor saat versi atau daftar tool berubah (descriptor tervalidasi ulang; tidak ada cache tool persisten).
 
 ### 3.5 UI tombol tambah aplikasi
 
-- [ ] Hubungkan tombol “Tambah aplikasi” ke discovery.
-- [ ] Tampilkan aplikasi yang ditemukan.
-- [ ] Tampilkan package, versi, signature status, dan jumlah tool.
-- [ ] Sediakan detail izin dan risiko.
-- [ ] Minta persetujuan pengguna sebelum connector aktif.
-- [ ] Tampilkan alasan jika connector ditolak.
+- [x] Hubungkan tombol “Tambah aplikasi” ke discovery.
+- [x] Tampilkan aplikasi yang ditemukan.
+- [x] Tampilkan package, versi, fingerprint signer, capabilities, jumlah tool tervalidasi, dan status.
+- [x] Sediakan detail capabilities dan risiko eksekusi connector.
+- [x] Minta persetujuan pengguna sebelum connector aktif.
+- [x] Tampilkan alasan jika connector ditolak atau gagal diverifikasi.
 
 ### 3.6 Penanganan failure
 
-- [ ] Aplikasi mati.
-- [ ] Service tidak dapat dibind.
-- [ ] Binder mati di tengah request.
-- [ ] Daftar tool invalid.
-- [ ] Tool tidak merespons.
-- [ ] Versi kontrak tidak didukung.
-- [ ] Package/signature tidak cocok.
+- [x] Aplikasi mati.
+- [x] Service tidak dapat dibind.
+- [x] Binder mati di tengah request.
+- [x] Daftar tool invalid.
+- [x] Tool tidak merespons.
+- [x] Versi kontrak tidak didukung.
+- [x] Package/signature tidak cocok.
 
 ## Kriteria selesai
 
-Satu aplikasi eksternal dapat ditemukan, muncul di tab Aplikasi dalam keadaan nonaktif, diaktifkan pengguna, menampilkan tool, dan menjalankan satu tool melalui McpBase tanpa perubahan source McpBase untuk aplikasi tersebut.
+Belum ditandai selesai: implementasi belum dapat dibuild/dijalankan dan belum diuji end-to-end dengan aplikasi connector eksternal yang kompatibel. Validasi lokal terhalang Android SDK yang tidak tersedia; JDK sandbox juga tidak menyediakan `javac` untuk assemble.
 
 ---
 
@@ -397,11 +395,11 @@ Memastikan aplikasi eksternal dan tool berisiko tidak dapat digunakan tanpa pers
 
 ### 6.5 Connector trust
 
-- [ ] Terapkan signature-level permission atau allowlist package.
-- [ ] Tampilkan status signature kepada pengguna.
-- [ ] Tolak package yang berubah signature.
-- [ ] Simpan keputusan trust secara eksplisit.
-- [ ] Sediakan pencabutan trust per aplikasi.
+- [x] Gunakan allowlist per-install berbasis package + SHA-256 signer dengan persetujuan eksplisit; signature-level permission bukan mekanisme v1.
+- [x] Tampilkan fingerprint signer kepada pengguna.
+- [x] Tolak package atau signer yang berubah sampai ditinjau dan disetujui ulang.
+- [x] Simpan keputusan trust dan status aktif secara persisten.
+- [x] Sediakan pencabutan trust per aplikasi.
 
 ### 6.6 Request log aman
 

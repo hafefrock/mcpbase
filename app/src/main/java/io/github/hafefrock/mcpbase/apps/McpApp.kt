@@ -29,6 +29,14 @@ data class McpAppSummary(
   val name: String,
   val isActive: Boolean,
   val tools: List<String>,
+  val isExternal: Boolean = false,
+  val packageName: String? = null,
+  val versionName: String? = null,
+  val signerSha256: String? = null,
+  val capabilities: Set<String> = emptySet(),
+  val connectionStatus: String? = null,
+  val connectionReason: String? = null,
+  val isTrusted: Boolean = true,
 )
 
 interface McpApp {
@@ -36,6 +44,15 @@ interface McpApp {
   val name: String
   val tools: List<McpToolDefinition>
   var isActive: Boolean
+
+  val isExternal: Boolean get() = false
+  val packageName: String? get() = null
+  val versionName: String? get() = null
+  val signerSha256: String? get() = null
+  val capabilities: Set<String> get() = emptySet()
+  val connectionStatus: String? get() = null
+  val connectionReason: String? get() = null
+  val isTrusted: Boolean get() = true
 
   /** Optional per-tool deadline; null uses the registry-wide default. */
   fun toolTimeoutMs(toolName: String, arguments: JsonObject?): Long? = null
