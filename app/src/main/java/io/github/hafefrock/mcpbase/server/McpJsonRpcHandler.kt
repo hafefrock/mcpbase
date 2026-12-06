@@ -110,7 +110,7 @@ class McpJsonRpcHandler(
       buildJsonObject {
         put("protocolVersion", negotiatedVersion)
         putJsonObject("capabilities") {
-          putJsonObject("tools") { put("listChanged", false) }
+          putJsonObject("tools") { put("listChanged", true) }
         }
         putJsonObject("serverInfo") {
           put("name", McpProtocol.SERVER_NAME)

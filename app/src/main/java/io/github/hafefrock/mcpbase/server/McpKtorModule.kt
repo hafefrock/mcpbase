@@ -17,12 +17,16 @@ import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
+import io.ktor.server.response.respondTextWriter
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.util.AttributeKey
 import io.ktor.utils.io.readAvailable
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -40,6 +44,7 @@ fun Application.configureMcpModule(
   logBuffer: RequestLogBuffer,
 ) {
   val jsonRpcHandler = McpJsonRpcHandler(appRegistry)
+  val eventStreamSlots = Semaphore(MAX_CONCURRENT_EVENT_STREAMS)
 
   intercept(ApplicationCallPipeline.Monitoring) {
     val startNanos = System.nanoTime()
@@ -73,20 +78,23 @@ fun Application.configureMcpModule(
     }
 
     get("/mcp") {
-      call.response.header(HttpHeaders.Allow, "POST")
-      call.respondText(
-        text = jsonError("Method Not Allowed. Use POST."),
-        contentType = ContentType.Application.Json,
-        status = HttpStatusCode.MethodNotAllowed,
+      handleMcpEventStream(
+        call,
+        pathToken = null,
+        authGate = authGate,
+        appRegistry = appRegistry,
+        eventStreamSlots = eventStreamSlots,
       )
     }
 
     get("/mcp/{token}") {
-      call.response.header(HttpHeaders.Allow, "POST")
-      call.respondText(
-        text = jsonError("Method Not Allowed. Use POST."),
-        contentType = ContentType.Application.Json,
-        status = HttpStatusCode.MethodNotAllowed,
+      val pathToken = call.parameters["token"] ?: ""
+      handleMcpEventStream(
+        call,
+        pathToken = pathToken,
+        authGate = authGate,
+        appRegistry = appRegistry,
+        eventStreamSlots = eventStreamSlots,
       )
     }
 
@@ -110,6 +118,85 @@ fun Application.configureMcpModule(
     }
   }
 }
+
+private suspend fun handleMcpEventStream(
+  call: ApplicationCall,
+  pathToken: String?,
+  authGate: AuthGate,
+  appRegistry: AppRegistry,
+  eventStreamSlots: Semaphore,
+) {
+  if (!call.request.acceptsEventStream()) {
+    call.response.header(HttpHeaders.Allow, "POST")
+    call.respondText(
+      text = jsonError("Method Not Allowed. Use POST or request an authenticated text/event-stream."),
+      contentType = ContentType.Application.Json,
+      status = HttpStatusCode.MethodNotAllowed,
+    )
+    return
+  }
+
+  val queryMap = call.request.queryParameters.entries().associate { entry -> entry.key to entry.value }
+  val authResult =
+    authGate.authenticate(
+      authorizationHeader = call.request.headers[HttpHeaders.Authorization],
+      pathToken = pathToken,
+      queryParameters = queryMap,
+    )
+  if (authResult is AuthResult.Unauthorized) {
+    if (authResult.includeWwwAuthenticate) {
+      call.response.header(HttpHeaders.WWWAuthenticate, """Bearer realm="McpBase""")
+    }
+    call.respondText(
+      text = jsonError(authResult.reason),
+      contentType = ContentType.Application.Json,
+      status = HttpStatusCode.Unauthorized,
+    )
+    return
+  }
+
+  if (!eventStreamSlots.tryAcquire()) {
+    call.respondText(
+      text = jsonError("Jumlah stream notifikasi MCP bersamaan sudah mencapai batas."),
+      contentType = ContentType.Application.Json,
+      status = HttpStatusCode.ServiceUnavailable,
+    )
+    return
+  }
+
+  call.response.header(HttpHeaders.CacheControl, "no-cache")
+  call.response.header("X-Accel-Buffering", "no")
+  try {
+    call.respondTextWriter(
+      contentType = ContentType.parse("text/event-stream; charset=utf-8"),
+      status = HttpStatusCode.OK,
+    ) {
+      var lastRevision = appRegistry.toolsRevision.value
+      write(": McpBase event stream ready\n\n")
+      flush()
+      while (true) {
+        val updatedRevision =
+          withTimeoutOrNull(SSE_KEEPALIVE_INTERVAL_MS) {
+            appRegistry.toolsRevision.first { it != lastRevision }
+          }
+        if (updatedRevision == null) {
+          write(": keep-alive\n\n")
+        } else {
+          lastRevision = updatedRevision
+          write("event: message\ndata: $TOOLS_LIST_CHANGED_NOTIFICATION\n\n")
+        }
+        flush()
+      }
+    }
+  } finally {
+    eventStreamSlots.release()
+  }
+}
+
+private fun io.ktor.server.request.ApplicationRequest.acceptsEventStream(): Boolean =
+  headers.getAll(HttpHeaders.Accept).orEmpty()
+    .flatMap { it.split(',') }
+    .any { it.substringBefore(';').trim().equals("text/event-stream", ignoreCase = true) }
 
 private suspend fun handleMcpPost(
   call: ApplicationCall,
@@ -193,3 +280,8 @@ private suspend fun readBodyWithLimit(call: ApplicationCall, maxBytes: Int): Bod
 private fun jsonError(message: String): String {
   return buildJsonObject { put("error", message) }.toString()
 }
+
+private const val SSE_KEEPALIVE_INTERVAL_MS = 15_000L
+private const val MAX_CONCURRENT_EVENT_STREAMS = 8
+private const val TOOLS_LIST_CHANGED_NOTIFICATION =
+  "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}"

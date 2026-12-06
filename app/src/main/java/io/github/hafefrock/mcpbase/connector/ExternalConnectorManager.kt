@@ -27,6 +27,8 @@ class ExternalConnectorManager(
   private val approvalStore: ExternalConnectorApprovalStore,
   private val connectorSource: ExternalConnectorSource =
     ExternalConnectorDiscovery(context.applicationContext.packageManager),
+  private val discoverySnapshotStore: ExternalConnectorDiscoverySnapshotStore =
+    DataStoreExternalConnectorDiscoverySnapshotStore(context.applicationContext),
   private val toolCacheStore: ExternalConnectorToolCacheStore =
     DataStoreExternalConnectorToolCacheStore(context.applicationContext),
 ) {
@@ -49,17 +51,22 @@ class ExternalConnectorManager(
   suspend fun refresh(): ExternalConnectorDiscoveryResult = refreshMutex.withLock {
     _discoveryState.value = _discoveryState.value.copy(isScanning = true)
     try {
-      _discoveryState.value = _discoveryState.value.copy(cachedToolLists = loadCacheMetadata())
+      _discoveryState.value = _discoveryState.value.copy(
+        cachedToolLists = loadCacheMetadata(),
+        discoveredConnectorSnapshots = loadDiscoverySnapshots(),
+      )
       val raw = withContext(Dispatchers.IO) { connectorSource.discover() }
       val pendingRestores = mutableListOf<Pair<ExternalMcpApp, ExternalConnectorCandidate>>()
       val finalized = mutex.withLock {
         val result = rejectBuiltInIdCollisions(raw)
+        recordDiscoverySnapshots(result.candidates)
         reconcile(result, pendingRestores)
         _discoveryState.value =
           ExternalConnectorDiscoveryUiState(
             isScanning = false,
             result = result,
             cachedToolLists = loadCacheMetadata(),
+            discoveredConnectorSnapshots = loadDiscoverySnapshots(),
           )
         result
       }
@@ -104,6 +111,7 @@ class ExternalConnectorManager(
           isScanning = false,
           result = failureResult,
           cachedToolLists = _discoveryState.value.cachedToolLists,
+          discoveredConnectorSnapshots = _discoveryState.value.discoveredConnectorSnapshots,
         )
       failureResult
     }
@@ -111,7 +119,8 @@ class ExternalConnectorManager(
 
   /** Records consent for the exact identity shown to the user, then binds and validates tools. */
   suspend fun approveAndEnable(shownCandidate: ExternalConnectorCandidate): Boolean = mutex.withLock {
-    val currentResult = withContext(Dispatchers.IO) { connectorSource.discover() }
+    val currentResult = rejectBuiltInIdCollisions(withContext(Dispatchers.IO) { connectorSource.discover() })
+    recordDiscoverySnapshots(currentResult.candidates)
     val freshCandidate = currentResult.candidates.singleOrNull { it == shownCandidate }
     if (freshCandidate == null || currentResult.issues.any { it.connectorId == shownCandidate.connectorId }) {
       publishDiscoveryResult(currentResult)
@@ -197,7 +206,8 @@ class ExternalConnectorManager(
         app.setTrusted(false)
         return@withLock false
       }
-      val currentDiscovery = withContext(Dispatchers.IO) { connectorSource.discover() }
+      val currentDiscovery = rejectBuiltInIdCollisions(withContext(Dispatchers.IO) { connectorSource.discover() })
+      recordDiscoverySnapshots(currentDiscovery.candidates)
       val replacement = currentDiscovery.candidates.singleOrNull { it.connectorId == connectorId }
       val fresh = replacement?.takeIf {
         it.packageName == candidate.packageName && it.signerSha256 == candidate.signerSha256
@@ -431,10 +441,36 @@ class ExternalConnectorManager(
     )
   }
 
-  private fun publishDiscoveryResult(result: ExternalConnectorDiscoveryResult) {
+  private suspend fun publishDiscoveryResult(result: ExternalConnectorDiscoveryResult) {
     _discoveryState.value =
-      _discoveryState.value.copy(isScanning = false, result = result)
+      _discoveryState.value.copy(
+        isScanning = false,
+        result = result,
+        discoveredConnectorSnapshots = loadDiscoverySnapshots(),
+      )
   }
+
+  private suspend fun recordDiscoverySnapshots(candidates: List<ExternalConnectorCandidate>) {
+    val observedAt = System.currentTimeMillis()
+    for (candidate in candidates) {
+      try {
+        discoverySnapshotStore.record(candidate, observedAt)
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        // History is passive and must never block live discovery or connector activation.
+      }
+    }
+  }
+
+  private suspend fun loadDiscoverySnapshots(): List<ExternalConnectorDiscoverySnapshot> =
+    try {
+      discoverySnapshotStore.all()
+    } catch (cancelled: CancellationException) {
+      throw cancelled
+    } catch (_: Exception) {
+      emptyList()
+    }
 
   private suspend fun loadCacheEntries(): List<ExternalConnectorToolCacheEntry> =
     try {

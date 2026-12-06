@@ -138,6 +138,14 @@ Jika capability `status` didukung, return JSON seperti `{"available":true,"appVe
 
 Consumer boleh menyimpan descriptor tool yang sudah lolos verifikasi identitas Binder, pemeriksaan kontrak, dan parsing schema. Simpan package, connector ID, fingerprint signer, contract version, versi aplikasi dari `PackageManager`, waktu pengambilan, jumlah tool, dan descriptor yang tervalidasi. Snapshot ini hanya untuk riwayat/diagnostik; jangan gunakan untuk mengisi registry atau menjawab `tools/list`/`tools/call` setelah proses dimulai ulang atau connector offline. Hubungkan ulang dan ambil descriptor live yang tervalidasi sebelum tool diekspos. Hapus snapshot saat persetujuan dicabut, package di-uninstall, atau package/signer berubah.
 
+### 3.5 Riwayat discovery connector
+
+McpBase menyimpan metadata terbatas untuk connector yang lolos discovery live dari `PackageManager`: ID connector, package, nama tampilan, nama service, versi, contract version, fingerprint signer, dan waktu pertama/terakhir terlihat. Riwayat dibatasi hingga 128 identitas dan dapat mempertahankan entri lama ketika signer berubah. Riwayat bersifat pasif: tidak digunakan sebagai daftar kandidat live, bukti trust, approval, atau sumber registrasi. Connector harus ditemukan kembali dan identitasnya diverifikasi sebelum pengguna dapat menyetujuinya atau mengaktifkannya.
+
+### 3.6 Notifikasi perubahan daftar tool MCP
+
+Untuk protocol versions yang didukung McpBase sampai `2025-11-25`, server mengiklankan `capabilities.tools.listChanged: true`. Client yang meminta `Accept: text/event-stream` dapat membuka `GET /mcp` atau `GET /mcp/{token}` menggunakan autentikasi yang sama. Stream mengirim `notifications/tools/list_changed` ketika daftar tool aktif atau descriptor yang diterbitkan berubah; perubahan detail aplikasi yang tidak mengubah daftar tool tidak memicu notifikasi. Stream mengirim comment keep-alive dan ditutup ketika koneksi client/server berakhir. Versi protokol yang memakai `subscriptions/listen` belum didukung.
+
 ## 4. Versi dan kompatibilitas
 
 `contractVersion` adalah major integer. Versi 1 menggunakan AIDL package `io.github.hafefrock.mcpbase.connector`. Perubahan aditif yang mempertahankan semantik dapat tetap di major 1; consumer wajib mengabaikan field JSON yang tidak dikenal. Perubahan yang menghapus/mengubah arti method, field wajib, atau callback memerlukan major baru dan interface AIDL baru atau negosiasi eksplisit. Consumer yang tidak mengenali major harus menolak bind/use tool dan menunjukkan alasan aman, bukan menebak.

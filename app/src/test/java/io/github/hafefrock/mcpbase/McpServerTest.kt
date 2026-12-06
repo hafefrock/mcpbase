@@ -19,15 +19,19 @@ import io.github.hafefrock.mcpbase.server.configureMcpModule
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.prepareGet
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
+import io.ktor.utils.io.readUTF8Line
 import java.net.ServerSocket
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -108,6 +112,10 @@ class McpServerTest {
     assertEquals(
       "2025-03-26",
       supportedJson["result"]!!.jsonObject["protocolVersion"]!!.jsonPrimitive.content,
+    )
+    assertTrue(
+      supportedJson["result"]!!.jsonObject["capabilities"]!!.jsonObject["tools"]!!
+        .jsonObject["listChanged"]!!.jsonPrimitive.boolean,
     )
 
     val unsupportedResp =
@@ -227,6 +235,35 @@ class McpServerTest {
         .jsonObject["tools"]!!
         .jsonArray
     assertTrue(tools2.isEmpty())
+  }
+
+  @Test
+  fun `authenticated event stream emits tools list changed when registry revision advances`() = testApplication {
+    val env = createEnv()
+    val token = env.tokenStore.getToken()!!
+    application { configureMcpModule(env.authGate, env.registry, env.logBuffer) }
+
+    client.prepareGet("/mcp") {
+      header(HttpHeaders.Authorization, "Bearer $token")
+      header(HttpHeaders.Accept, "text/event-stream")
+    }.execute { response ->
+      assertEquals(HttpStatusCode.OK, response.status)
+      assertTrue(response.headers[HttpHeaders.CacheControl]!!.contains("no-cache"))
+      assertTrue(response.headers["X-Accel-Buffering"] == "no")
+
+      val channel = response.bodyAsChannel()
+      val initialLine = withTimeout(2_000L) { channel.readUTF8Line() }
+      assertTrue(initialLine.orEmpty().contains("event stream ready"))
+
+      env.registry.setAppActive("demo", false)
+      val eventLines = mutableListOf<String>()
+      while (eventLines.none { it.contains("notifications/tools/list_changed") }) {
+        val line = withTimeout(2_000L) { channel.readUTF8Line() } ?: break
+        eventLines += line
+      }
+      assertTrue(eventLines.contains("event: message"))
+      assertTrue(eventLines.any { it.contains("\"method\":\"notifications/tools/list_changed\"") })
+    }
   }
 
   @Test

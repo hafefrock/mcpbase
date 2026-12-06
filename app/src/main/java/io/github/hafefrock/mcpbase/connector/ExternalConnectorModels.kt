@@ -32,6 +32,7 @@ data class ExternalConnectorDiscoveryUiState(
   val isScanning: Boolean = false,
   val result: ExternalConnectorDiscoveryResult? = null,
   val cachedToolLists: List<ExternalConnectorToolCacheMetadata> = emptyList(),
+  val discoveredConnectorSnapshots: List<ExternalConnectorDiscoverySnapshot> = emptyList(),
 )
 
 data class ExternalConnectorApproval(

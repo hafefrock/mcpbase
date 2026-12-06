@@ -37,7 +37,6 @@ Tujuan arsitektur akhirnya:
 
 ### 2.2 Kekurangan utama
 
-- Notifikasi MCP server-initiated `tools/list_changed` belum didukung; perubahan registry terlihat melalui revision internal dan daftar tool pada request berikutnya.
 - Belum ada kontrol dan persetujuan granular per tool.
 - Belum ada rate limiting atau pembatasan percobaan token gagal.
 - Belum ada workflow release signed APK dan GitHub Releases.
@@ -192,7 +191,7 @@ Kontrak dapat diimplementasikan oleh aplikasi Android terpisah tanpa bergantung 
 
 # Fase 3 — Registry Dinamis dan Adapter Eksternal
 
-Status implementasi: pekerjaan kode utama sudah dibuat; build Android dan uji dengan connector pihak ketiga belum dapat diverifikasi di lingkungan ini. Checklist di bawah hanya menandai yang benar-benar diimplementasikan.
+Status implementasi: registry dinamis, adapter, cache descriptor pasif, riwayat discovery, dan notifikasi `tools/list_changed` sudah diimplementasikan. CI lulus untuk commit cache `878ab96`; perubahan riwayat discovery dan SSE pada working tree ini masih menunggu CI. Uji end-to-end dengan aplikasi connector pihak ketiga belum dilakukan.
 
 ## Tujuan
 
@@ -208,9 +207,9 @@ Membuat McpBase mampu menemukan, mendaftarkan, menghubungkan, dan menghapus apli
 - [x] Bedakan app terdaftar, app tersedia, app terhubung, app aktif, dan app error.
 - [x] Gunakan StateFlow atau mekanisme observable yang konsisten.
 - [x] Publikasikan perubahan daftar tool/revision secara observable.
-- [ ] Aktifkan `listChanged` jika protokol MCP yang digunakan mendukungnya.
+- [x] Aktifkan `listChanged` pada protocol versions yang didukung dan kirim notifikasi melalui authenticated SSE stream.
 
-Catatan: server MCP saat ini belum mendukung notifikasi server-initiated `tools/list_changed`; kemampuan ini tidak diiklankan.
+Catatan: `GET /mcp` dan `GET /mcp/{token}` membuka SSE jika client meminta `text/event-stream`; perubahan revision daftar tool mengirim `notifications/tools/list_changed`. `tools/listChanged` diiklankan. Transport versi yang lebih baru dengan `subscriptions/listen` belum diimplementasikan.
 
 ### 3.2 `ExternalMcpApp`
 
@@ -229,7 +228,7 @@ Catatan: server MCP saat ini belum mendukung notifikasi server-initiated `tools/
 - [x] Validasi metadata manifest.
 - [x] Verifikasi package dan signature.
 - [x] Hindari duplikasi connector.
-- [ ] Simpan snapshot connector yang pernah ditemukan.
+- [x] Simpan snapshot historis connector yang pernah ditemukan; riwayat tidak dipakai untuk discovery live, trust, approval, atau registrasi.
 - [x] Hapus atau tandai connector yang sudah di-uninstall.
 
 ### 3.4 Cache dan persistensi
@@ -263,7 +262,7 @@ Catatan: snapshot hanya ditampilkan sebagai riwayat waktu/versi/jumlah tool. Isi
 
 ## Kriteria selesai
 
-Belum ditandai selesai: implementasi belum dapat dibuild/dijalankan dan belum diuji end-to-end dengan aplikasi connector eksternal yang kompatibel. Validasi lokal terhalang Android SDK yang tidak tersedia; JDK sandbox juga tidak menyediakan `javac` untuk assemble.
+Belum ditandai selesai: perubahan terbaru masih menunggu build/test GitHub Actions dan belum diuji end-to-end dengan aplikasi connector eksternal yang kompatibel. Validasi lokal terhalang Android SDK yang tidak tersedia; JDK sandbox juga tidak menyediakan `javac` untuk assemble.
 
 ---
 

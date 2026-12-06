@@ -371,6 +371,38 @@ private fun ExternalConnectorDiscoverySection(
         }
       }
     }
+    if (state.discoveredConnectorSnapshots.isNotEmpty()) {
+      Surface(
+        color = colorScheme.surface,
+        shape = CyberShapes.card(theme),
+        border = BorderStroke(1.dp, colorScheme.outline),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text("Riwayat connector yang pernah ditemukan", style = MaterialTheme.typography.titleSmall)
+          Text(
+            "Catatan lokal ini hanya riwayat. Connector tetap harus ditemukan dan identitasnya divalidasi ulang sebelum dapat disetujui atau diaktifkan.",
+            style = MaterialTheme.typography.bodySmall,
+            color = colorScheme.onSurfaceVariant,
+          )
+          state.discoveredConnectorSnapshots.forEach { snapshot ->
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(snapshot.displayName, style = MaterialTheme.typography.bodyMedium)
+            Text("${snapshot.connectorId} · ${snapshot.packageName}", style = MaterialTheme.typography.bodySmall)
+            Text(
+              "Versi terakhir terlihat: ${snapshot.versionName} (${snapshot.versionCode}) · kontrak ${snapshot.contractVersion}",
+              style = MaterialTheme.typography.bodySmall,
+              color = colorScheme.onSurfaceVariant,
+            )
+            Text(
+              "Terakhir ditemukan: ${DateFormat.format("dd MMM yyyy, HH:mm", Date(snapshot.lastSeenEpochMillis))}",
+              style = MaterialTheme.typography.bodySmall,
+              color = colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+      }
+    }
     if (result != null && result.candidates.isEmpty() && result.issues.isEmpty() && !state.isScanning) {
       Text("Tidak ada connector eksternal yang ditemukan.", color = colorScheme.onSurfaceVariant)
     }
