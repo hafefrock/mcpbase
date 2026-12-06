@@ -54,6 +54,7 @@ private val MATRIX_GLYPHS =
 
 @Composable
 fun TerminalBootOverlay(
+  port: Int,
   onFinished: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -196,7 +197,7 @@ fun TerminalBootOverlay(
         }
         if (p >= 0.45f) {
           Text(
-            text = "> bind 127.0.0.1:8765 ........ [OK]",
+            text = "> bind 127.0.0.1:$port ........ [OK]",
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
             color = HackerTextMuted,
           )

@@ -104,10 +104,10 @@
     <string name="notification_permission_banner">Izin notifikasi ditolak; notifikasi layanan foreground mungkin tidak tampil.</string>
 
     <string name="notification_channel_name">Server McpBase</string>
-    <string name="notification_channel_desc">Menjalankan server MCP lokal pada 127.0.0.1:8765</string>
+    <string name="notification_channel_desc">Menjalankan server MCP lokal pada 127.0.0.1:%1$d</string>
     <string name="notification_title">McpBase aktif</string>
-    <string name="notification_text">Mendengarkan di 127.0.0.1:8765</string>
-    <string name="notification_text_wakelock">Mendengarkan di 127.0.0.1:8765 · WakeLock aktif</string>
+    <string name="notification_text">Mendengarkan di 127.0.0.1:%1$d</string>
+    <string name="notification_text_wakelock">Mendengarkan di 127.0.0.1:%1$d · WakeLock aktif</string>
     <string name="notification_action_stop">Hentikan</string>
     <string name="notification_action_acquire_wakelock">WakeLock ON</string>
     <string name="notification_action_release_wakelock">WakeLock OFF</string>

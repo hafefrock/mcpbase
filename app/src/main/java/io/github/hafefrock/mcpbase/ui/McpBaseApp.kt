@@ -434,7 +434,10 @@ fun McpBaseApp(
         visible = showBootOverlay,
         exit = fadeOut(animationSpec = tween(durationMillis = 320)),
       ) {
-        TerminalBootOverlay(onFinished = { showBootOverlay = false })
+        TerminalBootOverlay(
+          port = uiState.serverState.port,
+          onFinished = { showBootOverlay = false },
+        )
       }
     }
   }

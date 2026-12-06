@@ -89,6 +89,7 @@ class McpForegroundService : Service() {
         providerName = currentProvider.displayName,
         tunnelState = currentProvider.state.value,
         wakeLockEnabled = currentWakeLockEnabled,
+        port = container.mcpHttpServer.port,
       )
     val fgsType =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -277,13 +278,14 @@ class McpForegroundService : Service() {
 
   private fun createNotificationChannel() {
     val manager = getSystemService(NotificationManager::class.java)
+    val port = (application as McpBaseApplication).container.mcpHttpServer.port
     val channel =
       NotificationChannel(
         CHANNEL_ID,
         getString(R.string.notification_channel_name),
         NotificationManager.IMPORTANCE_LOW,
       ).apply {
-        description = getString(R.string.notification_channel_desc)
+        description = getString(R.string.notification_channel_desc, port)
         setShowBadge(false)
       }
     manager.createNotificationChannel(channel)
@@ -297,7 +299,12 @@ class McpForegroundService : Service() {
     val manager = getSystemService(NotificationManager::class.java)
     manager.notify(
       NOTIFICATION_ID,
-      buildNotification(providerName, tunnelState, wakeLockEnabled),
+      buildNotification(
+        providerName = providerName,
+        tunnelState = tunnelState,
+        wakeLockEnabled = wakeLockEnabled,
+        port = (application as McpBaseApplication).container.mcpHttpServer.port,
+      ),
     )
   }
 
@@ -334,6 +341,7 @@ class McpForegroundService : Service() {
     providerName: String,
     tunnelState: TunnelState,
     wakeLockEnabled: Boolean,
+    port: Int,
   ): Notification {
     val openIntent =
       Intent(this, MainActivity::class.java).apply {
@@ -379,6 +387,7 @@ class McpForegroundService : Service() {
     val baseLine =
       getString(
         if (wakeLockEnabled) R.string.notification_text_wakelock else R.string.notification_text,
+        port,
       )
 
     val tunnelSummary =

@@ -21,6 +21,7 @@ import io.github.hafefrock.mcpbase.auth.BearerAndPathAuthGate
 import io.github.hafefrock.mcpbase.auth.EncryptedTokenStore
 import io.github.hafefrock.mcpbase.auth.TokenStore
 import io.github.hafefrock.mcpbase.server.McpHttpServer
+import io.github.hafefrock.mcpbase.server.McpProtocol
 import io.github.hafefrock.mcpbase.server.RequestLogBuffer
 import io.github.hafefrock.mcpbase.service.DataStoreServicePreferencesStore
 import io.github.hafefrock.mcpbase.service.ServicePreferencesStore
@@ -38,8 +39,15 @@ import io.github.hafefrock.mcpbase.ui.theme.DataStoreThemePreferencesStore
 import io.github.hafefrock.mcpbase.ui.theme.ThemePreferencesStore
 import java.io.File
 
-class McpBaseContainer(context: Context) {
+class McpBaseContainer(
+  context: Context,
+  serverPort: Int = McpProtocol.DEFAULT_PORT,
+) {
   private val appContext = context.applicationContext
+
+  init {
+    require(serverPort in 1..65_535) { "serverPort must be between 1 and 65535" }
+  }
 
   val tokenStore: TokenStore = EncryptedTokenStore(appContext)
   val authGate: AuthGate = BearerAndPathAuthGate(tokenStore)
@@ -79,6 +87,7 @@ class McpBaseContainer(context: Context) {
       authGate = authGate,
       appRegistry = appRegistry,
       logBuffer = logBuffer,
+      port = serverPort,
     )
 
   val tunnelPreferencesStore: TunnelPreferencesStore = DataStoreTunnelPreferencesStore(appContext)

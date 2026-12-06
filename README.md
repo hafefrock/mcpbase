@@ -1,12 +1,12 @@
 # McpBase
 
-McpBase adalah fondasi server **Model Context Protocol (MCP)** lokal untuk Android. Aplikasi ini menjalankan satu server Streamable HTTP berbasis Ktor pada `127.0.0.1:8765`, mengekspos beberapa aplikasi MCP melalui satu endpoint, dan menyediakan pilihan tunnel agar endpoint tersebut dapat diakses dari luar perangkat.
+McpBase adalah fondasi server **Model Context Protocol (MCP)** lokal untuk Android. Aplikasi ini menjalankan satu server Streamable HTTP berbasis Ktor pada `127.0.0.1:8765` secara default, mengekspos beberapa aplikasi MCP melalui satu endpoint, dan menyediakan pilihan tunnel agar endpoint tersebut dapat diakses dari luar perangkat.
 
 McpBase memang dirancang untuk otomasi perangkat yang kuat. Dengan izin dan konfigurasi yang sesuai, MCP client dapat membaca/menulis file, membaca serta mengontrol UI Android, membuka aplikasi, mengakses informasi perangkat, menjalankan perintah melalui Termux, dan menggunakan tunnel publik. Kemampuan tersebut adalah bagian inti dari desain aplikasi, bukan fitur sampingan.
 
 ## Fitur utama
 
-- Server MCP Streamable HTTP lokal pada `127.0.0.1:8765`.
+- Server MCP Streamable HTTP lokal pada `127.0.0.1:8765` secara default, dengan port yang dapat diubah dari composition root.
 - JSON-RPC MCP dengan dukungan `initialize`, `notifications/initialized`, `ping`, `tools/list`, dan `tools/call`.
 - Satu endpoint untuk banyak aplikasi MCP dengan penamaan tool `<app_id>_<tool_name>`.
 - Autentikasi melalui header `Authorization: Bearer <token>` atau token pada path `/mcp/{token}`.
@@ -86,7 +86,15 @@ Seluruh kode utama berada di `app/src/main/java/io/github/hafefrock/mcpbase/`:
 
 ## Endpoint HTTP
 
-Server lokal menggunakan port `8765` secara default.
+Server lokal menggunakan port `8765` secara default. Port diteruskan sebagai parameter tervalidasi ke `McpBaseContainer`, sehingga konfigurasi aplikasi dapat menggantinya tanpa mengubah routing MCP atau tunnel provider.
+
+Untuk mengganti port, ubah construction root di `McpBaseApplication.kt`:
+
+```kotlin
+container = McpBaseContainer(this, serverPort = 9876)
+```
+
+Nilai port harus berada pada rentang `1..65535`. Jika tidak diberikan, aplikasi tetap menggunakan `8765`. Tunnel provider menerima port aktual dari state server, sehingga tunnel tetap diarahkan ke port yang dipilih.
 
 | Method | Path | Auth | Keterangan |
 |---|---|---|---|
@@ -140,7 +148,7 @@ Provider yang tersedia:
 - **Cloudflare** — menjalankan `cloudflared` yang dibundel di APK sebagai `libcloudflared.so`.
 - **zrok** — menjalankan `zrok2` yang dibundel di APK sebagai `libzrok2.so`, dengan reserved name agar alamat publik tetap.
 
-Kredensial zrok disimpan secara terenkripsi. Tunnel diarahkan ke server lokal pada `127.0.0.1:8765`; server tidak bind langsung ke `0.0.0.0`.
+Kredensial zrok disimpan secara terenkripsi. Tunnel diarahkan ke server lokal pada `127.0.0.1:<port>` sesuai konfigurasi; server tidak bind langsung ke `0.0.0.0`.
 
 ## Prasyarat development
 
@@ -149,6 +157,8 @@ Kredensial zrok disimpan secara terenkripsi. Tunnel diarahkan ke server lokal pa
 - JDK lengkap yang menyediakan `javac`, bukan hanya Java runtime.
 - `ANDROID_HOME` atau konfigurasi SDK Android yang valid.
 - Perangkat/emulator Android untuk menjalankan aplikasi secara nyata.
+
+Proyek ini tidak lagi menggunakan plugin Gradle `google-services` atau Secrets Gradle Plugin, dan tidak memerlukan `.env.example` maupun `GEMINI_API_KEY`. Konfigurasi lokal seperti `local.properties`, `.env`, dan keystore tetap tidak boleh di-commit.
 
 ## Build dan test
 
