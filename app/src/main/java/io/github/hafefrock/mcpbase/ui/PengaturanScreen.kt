@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,12 +38,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.hafefrock.mcpbase.R
 import io.github.hafefrock.mcpbase.tunnel.ManualTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.TunnelState
+import io.github.hafefrock.mcpbase.tunnel.ZrokTunnelProvider
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
 import io.github.hafefrock.mcpbase.ui.theme.CyberShapes
 import io.github.hafefrock.mcpbase.ui.theme.JetBrainsMonoFontFamily
@@ -67,6 +71,7 @@ fun PengaturanScreen(
   onOpenWriteSettings: () -> Unit,
   onRequestTermuxPermission: () -> Unit,
   onOpenBatteryOptimizationSettings: () -> Unit,
+  onSaveZrokCredentials: (token: String, name: String) -> Unit = { _, _ -> },
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val theme = LocalAppTheme.current
@@ -78,6 +83,7 @@ fun PengaturanScreen(
   var showRegenerateDialog by remember { mutableStateOf(false) }
   var showManualUrlDialog by remember { mutableStateOf(false) }
   var showResetSshKeyDialog by remember { mutableStateOf(false) }
+  var showZrokDialog by remember { mutableStateOf(false) }
 
   val (tunnelStatusText, tunnelStatusColor) =
     when (uiState.tunnelState) {
@@ -216,6 +222,37 @@ fun PengaturanScreen(
                   },
                 tag = "settings_manual_url_row",
                 onClick = { showManualUrlDialog = true },
+              )
+            }
+
+            if (uiState.selectedTunnelId == ZrokTunnelProvider.ID) {
+              HorizontalDivider(
+                color = colorScheme.outline,
+                modifier = Modifier.padding(horizontal = 16.dp),
+              )
+              SettingsRow(
+                title = stringResource(R.string.pengaturan_zrok_token_label),
+                trailingText =
+                  if (uiState.zrokHasToken) {
+                    stringResource(R.string.pengaturan_zrok_token_saved)
+                  } else {
+                    stringResource(R.string.pengaturan_zrok_unset)
+                  },
+                trailingColor =
+                  if (uiState.zrokHasToken) colorScheme.primary else colorScheme.onSurfaceVariant,
+                tag = "settings_zrok_token_row",
+                onClick = { showZrokDialog = true },
+              )
+              HorizontalDivider(
+                color = colorScheme.outline,
+                modifier = Modifier.padding(horizontal = 16.dp),
+              )
+              SettingsRow(
+                title = stringResource(R.string.pengaturan_zrok_name_label),
+                trailingText =
+                  uiState.zrokName.ifBlank { stringResource(R.string.pengaturan_zrok_unset) },
+                tag = "settings_zrok_name_row",
+                onClick = { showZrokDialog = true },
               )
             }
 
@@ -448,6 +485,66 @@ fun PengaturanScreen(
           modifier = Modifier.heightIn(min = 48.dp).testTag("save_manual_url_dialog_button"),
         ) {
           Text(stringResource(R.string.save_manual_url_button), color = colorScheme.primary)
+        }
+      },
+    )
+  }
+
+  if (showZrokDialog) {
+    var tokenDraft by remember { mutableStateOf("") }
+    var nameDraft by remember(uiState.zrokName) { mutableStateOf(uiState.zrokName) }
+    AlertDialog(
+      onDismissRequest = { showZrokDialog = false },
+      containerColor = colorScheme.surface,
+      titleContentColor = colorScheme.onSurface,
+      title = { Text(stringResource(R.string.dialog_zrok_title)) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          OutlinedTextField(
+            value = tokenDraft,
+            onValueChange = { tokenDraft = it },
+            label = { Text(stringResource(R.string.pengaturan_zrok_token_label)) },
+            placeholder = {
+              Text(
+                if (uiState.zrokHasToken) {
+                  stringResource(R.string.zrok_token_keep_placeholder)
+                } else {
+                  stringResource(R.string.zrok_token_placeholder)
+                }
+              )
+            },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.fillMaxWidth().testTag("zrok_token_dialog_input"),
+          )
+          OutlinedTextField(
+            value = nameDraft,
+            onValueChange = { nameDraft = it },
+            label = { Text(stringResource(R.string.pengaturan_zrok_name_label)) },
+            placeholder = { Text(stringResource(R.string.zrok_name_placeholder)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("zrok_name_dialog_input"),
+          )
+        }
+      },
+      dismissButton = {
+        TextButton(
+          onClick = { showZrokDialog = false },
+          modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+          Text(stringResource(R.string.dialog_cancel), color = colorScheme.onSurfaceVariant)
+        }
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            showZrokDialog = false
+            onSaveZrokCredentials(tokenDraft, nameDraft)
+          },
+          modifier = Modifier.heightIn(min = 48.dp).testTag("save_zrok_dialog_button"),
+        ) {
+          Text(stringResource(R.string.zrok_save_button), color = colorScheme.primary)
         }
       },
     )

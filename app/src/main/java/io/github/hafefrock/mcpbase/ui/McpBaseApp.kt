@@ -155,6 +155,8 @@ fun McpBaseApp(
   val tokenCopiedMsg = stringResource(R.string.token_copied_snackbar)
   val tokenRegeneratedMsg = stringResource(R.string.token_regenerated_snackbar)
   val manualUrlSavedMsg = stringResource(R.string.manual_url_saved_snackbar)
+  val zrokSavedMsg = stringResource(R.string.zrok_saved_snackbar)
+  val zrokInvalidNameMsg = stringResource(R.string.zrok_invalid_name_snackbar)
   val addAppPlaceholderMsg = stringResource(R.string.aplikasi_add_placeholder)
 
   McpBaseTheme(appTheme = uiState.selectedTheme) {
@@ -350,6 +352,9 @@ fun McpBaseApp(
                 onSaveManualUrl = { url ->
                   viewModel.saveManualTunnelUrl(url)
                   scope.launch { snackbarHostState.showSnackbar(manualUrlSavedMsg) }
+                },
+                onSaveZrokCredentials = { token, name ->
+                  viewModel.saveZrokCredentials(token, name, zrokSavedMsg, zrokInvalidNameMsg)
                 },
                 onResetSshHostKey = { viewModel.resetSshHostKey(sshKeyResetMsg) },
             onCopyToken = {
