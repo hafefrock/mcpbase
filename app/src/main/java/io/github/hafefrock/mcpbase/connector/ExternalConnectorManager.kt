@@ -61,7 +61,7 @@ class ExternalConnectorManager(
             val stillCurrent = externalApps[candidate.connectorId] === app && candidates[candidate.connectorId] == candidate
             val currentApproval = approvalStore.current().firstOrNull { it.connectorId == candidate.connectorId }
             if (stillCurrent && app.status == ExternalConnectorStatus.CONNECTED &&
-              matches(currentApproval, candidate) && currentApproval.enabled
+              matches(currentApproval, candidate) && currentApproval?.enabled == true
             ) {
               appRegistry.setAppActive(candidate.connectorId, true)
               app.markEnabled()
