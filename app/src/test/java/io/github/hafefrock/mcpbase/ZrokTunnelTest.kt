@@ -102,6 +102,31 @@ class ZrokTunnelTest {
   }
 
   @Test
+  fun `ZrokUrlParser accepts host without https and normalizes it`() {
+    assertEquals(
+      "https://hafefrock.shares.zrok.io",
+      ZrokUrlParser.extractUrl(
+        "{\"msg\":\"access your zrok share at the following endpoints:\\n hafefrock.shares.zrok.io\"}",
+        "hafefrock",
+      ),
+    )
+    assertEquals(
+      "https://hafefrock.shares.zrok.io",
+      ZrokUrlParser.extractUrl(
+        "{\"msg\":\"access your zrok share at the following endpoints:\\nhafefrock.shares.zrok.io\"}",
+        "hafefrock",
+      ),
+    )
+    assertEquals(
+      "https://mcp-hafe.share.zrok.io",
+      ZrokUrlParser.extractUrl("mcp-hafe.share.zrok.io", "mcp-hafe"),
+    )
+    // Nama yang hanya bagian dari host lain tidak boleh cocok.
+    assertNull(ZrokUrlParser.extractUrl("https://api-v2.zrok.io/health", "zrok"))
+    assertNull(ZrokUrlParser.extractUrl("sub.mcp-hafe.share.zrok.io", "mcp-hafe"))
+  }
+
+  @Test
   fun `ZrokTunnelProvider isValidName accepts lowercase digits and hyphen only`() {
     assertTrue(ZrokTunnelProvider.isValidName("mcpbase-hafe"))
     assertTrue(ZrokTunnelProvider.isValidName("a1"))

@@ -40,14 +40,23 @@ object ZrokUrlParser {
 
   fun stripAnsi(text: String): String = ANSI_REGEX.replace(text, "")
 
-  /** Mengambil URL publik yang diawali nama reserved, misalnya https://nama.share.zrok.io. */
+  /**
+   * Mengambil URL publik yang diawali nama reserved, misalnya https://nama.share.zrok.io. zrok2 v2
+   * mencetak endpoint tanpa awalan https://, jadi awalan itu opsional dan hasilnya selalu
+   * dinormalkan menjadi https://host. Tanpa awalan, nama harus berdiri sendiri (bukan bagian dari
+   * host lain) atau langsung mengikuti urutan \n literal pada baris log JSON.
+   */
   fun extractUrl(text: String, name: String): String? {
     val regex =
       Regex(
-        "https://" + Regex.escape(name) + "\\.[A-Za-z0-9.-]*[A-Za-z0-9]",
+        "(?:https://|(?<=\\\\n)|(?<![A-Za-z0-9./-]))" +
+          Regex.escape(name) +
+          "\\.[A-Za-z0-9.-]*[A-Za-z0-9]",
         RegexOption.IGNORE_CASE,
       )
-    return regex.findAll(stripAnsi(text)).map { it.value }.lastOrNull()
+    val match = regex.findAll(stripAnsi(text)).map { it.value }.lastOrNull() ?: return null
+    val host = if (match.startsWith("https://", ignoreCase = true)) match.substring(8) else match
+    return "https://$host"
   }
 }
 
