@@ -41,7 +41,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.hafefrock.mcpbase.R
-import io.github.hafefrock.mcpbase.tunnel.CloudflareNamedTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.ManualTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.TunnelState
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
@@ -218,14 +217,6 @@ fun PengaturanScreen(
                 tag = "settings_manual_url_row",
                 onClick = { showManualUrlDialog = true },
               )
-            }
-
-            if (uiState.selectedTunnelId == CloudflareNamedTunnelProvider.ID) {
-              HorizontalDivider(
-                color = colorScheme.outline,
-                modifier = Modifier.padding(horizontal = 16.dp),
-              )
-              NamedTunnelSettingsRow()
             }
 
             HorizontalDivider(
