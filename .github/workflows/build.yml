@@ -3,10 +3,127 @@ name: Bangun APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, dev]
 
 jobs:
+  cloudflared:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - abi: arm64-v8a
+            goarch: arm64
+            goarm: ""
+            cc: aarch64-linux-android24-clang
+          - abi: armeabi-v7a
+            goarch: arm
+            goarm: "7"
+            cc: armv7a-linux-androideabi24-clang
+    steps:
+      - name: Pakai hasil bangun yang tersimpan
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: out/${{ matrix.abi }}
+          key: cloudflared-android-v1-${{ matrix.abi }}
+
+      - uses: actions/checkout@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          repository: cloudflare/cloudflared
+          path: cloudflared
+
+      - uses: actions/setup-go@v5
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          go-version-file: cloudflared/go.mod
+
+      - name: Bangun cloudflared
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: cloudflared
+        env:
+          CGO_ENABLED: "1"
+          GOOS: android
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+        run: |
+          TOOLCHAIN="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC="$TOOLCHAIN/${{ matrix.cc }}"
+          mkdir -p ../out/${{ matrix.abi }}
+          go build -trimpath -ldflags "-s -w" -o ../out/${{ matrix.abi }}/libcloudflared.so ./cmd/cloudflared
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cloudflared-${{ matrix.abi }}
+          path: out/${{ matrix.abi }}/libcloudflared.so
+          if-no-files-found: error
+
+  zrok2:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - abi: arm64-v8a
+            goarch: arm64
+            goarm: ""
+            cc: aarch64-linux-android24-clang
+          - abi: armeabi-v7a
+            goarch: arm
+            goarm: "7"
+            cc: armv7a-linux-androideabi24-clang
+    steps:
+      - name: Pakai hasil bangun yang tersimpan
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: out/${{ matrix.abi }}
+          key: zrok2-android-v2.0.11-${{ matrix.abi }}
+
+      - uses: actions/checkout@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          repository: openziti/zrok
+          ref: v2.0.11
+          path: zrok
+
+      - uses: actions/setup-go@v5
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          go-version-file: zrok/go.mod
+
+      - name: Siapkan placeholder UI untuk go:embed
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: zrok
+        run: |
+          for d in agent/agentUi/dist ui/dist; do
+            mkdir -p "$d"
+            echo '<!doctype html><title>zrok2</title>' > "$d/index.html"
+          done
+
+      - name: Bangun zrok2
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: zrok
+        env:
+          CGO_ENABLED: "1"
+          GOOS: android
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+        run: |
+          TOOLCHAIN="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC="$TOOLCHAIN/${{ matrix.cc }}"
+          mkdir -p ../out/${{ matrix.abi }}
+          go build -trimpath -ldflags "-s -w -X github.com/openziti/zrok/v2/build.Version=v2.0.11" -o ../out/${{ matrix.abi }}/libzrok2.so ./cmd/zrok2
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zrok2-${{ matrix.abi }}
+          path: out/${{ matrix.abi }}/libzrok2.so
+          if-no-files-found: error
+
   build:
+    needs: [cloudflared, zrok2]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,6 +132,25 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cloudflared-*
+          path: cf
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: zrok2-*
+          path: zr
+
+      - name: Pasang cloudflared dan zrok2 ke jniLibs
+        run: |
+          for abi in arm64-v8a armeabi-v7a; do
+            mkdir -p app/src/main/jniLibs/$abi
+            cp cf/cloudflared-$abi/libcloudflared.so app/src/main/jniLibs/$abi/libcloudflared.so
+            cp zr/zrok2-$abi/libzrok2.so app/src/main/jniLibs/$abi/libzrok2.so
+          done
+          ls -l app/src/main/jniLibs/*/
 
       - name: Buat debug.keystore
         run: >

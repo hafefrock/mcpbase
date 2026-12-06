@@ -24,14 +24,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -40,6 +43,7 @@ class McpForegroundService : Service() {
   private val lockGuard = Any()
   private var stateObserverJob: Job? = null
   private var lifecycleJob: Job? = null
+  private var networkJob: Job? = null
   private var wakeLock: PowerManager.WakeLock? = null
   private var wifiLock: WifiManager.WifiLock? = null
   @Volatile private var currentWakeLockEnabled: Boolean = false
@@ -119,6 +123,7 @@ class McpForegroundService : Service() {
             wakeLockEnabled = currentWakeLockEnabled,
           )
         }
+        observeNetwork()
       }
 
     return START_NOT_STICKY
@@ -127,6 +132,7 @@ class McpForegroundService : Service() {
   override fun onTimeout(startId: Int, fgsType: Int) {
     stateObserverJob?.cancel()
     lifecycleJob?.cancel()
+    networkJob?.cancel()
     applyWakeLock(false)
 
     val container = (application as McpBaseApplication).container
@@ -148,6 +154,7 @@ class McpForegroundService : Service() {
   override fun onDestroy() {
     stateObserverJob?.cancel()
     lifecycleJob?.cancel()
+    networkJob?.cancel()
     applyWakeLock(false)
     val container = (application as McpBaseApplication).container
     runBlocking(Dispatchers.IO) {
@@ -183,6 +190,25 @@ class McpForegroundService : Service() {
             applyWakeLock(wakeLockEnabled)
             updateNotification(providerName, tunnelState, wakeLockEnabled)
             McpQuickSettingsTileService.requestRefresh(this@McpForegroundService)
+          }
+      }
+  }
+
+  // Memulai ulang tunnel saat internet kembali, jaringan berpindah, atau tunnel berstatus Error
+  // ketika jaringan tersedia. Jeda singkat meredam rentetan callback saat jaringan berganti.
+  private fun observeNetwork() {
+    val container = (application as McpBaseApplication).container
+    networkJob?.cancel()
+    networkJob =
+      serviceScope.launch {
+        networkRestartRequests(this@McpForegroundService) {
+            container.tunnelRegistry.selectedProvider.value.state.value
+          }
+          .collectLatest {
+            delay(NETWORK_RESTART_DELAY_MS)
+            withContext(NonCancellable) {
+              runCatching { container.tunnelRegistry.startSelected(container.mcpHttpServer.port) }
+            }
           }
       }
   }
@@ -236,6 +262,7 @@ class McpForegroundService : Service() {
   private fun stopServerAndTunnel() {
     stateObserverJob?.cancel()
     lifecycleJob?.cancel()
+    networkJob?.cancel()
     applyWakeLock(false)
     val container = (application as McpBaseApplication).container
     serviceScope.launch {
@@ -392,6 +419,7 @@ class McpForegroundService : Service() {
     private const val NOTIFICATION_ID = 1001
     private const val TIMEOUT_NOTIFICATION_ID = 1002
     private const val TIMEOUT_SHUTDOWN_MS = 2_000L
+    private const val NETWORK_RESTART_DELAY_MS = 1_500L
     private const val WAKE_LOCK_TAG = "McpBase:ServerWakeLock"
     private const val WIFI_LOCK_TAG = "McpBase:ServerWifiLock"
     const val ACTION_START = "io.github.hafefrock.mcpbase.action.START_SERVER"
