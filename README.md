@@ -1,44 +1,202 @@
 # McpBase
 
-Pondasi server **Model Context Protocol (MCP)** lokal untuk Android (`minSdk 26`, Kotlin + Jetpack Compose + Material 3) yang melayani banyak aplikasi melalui **satu endpoint** Streamable HTTP (`127.0.0.1:8765`) beserta lapisan tunnel publik.
+McpBase adalah fondasi server **Model Context Protocol (MCP)** lokal untuk Android. Aplikasi ini menjalankan satu server Streamable HTTP berbasis Ktor pada `127.0.0.1:8765`, mengekspos beberapa aplikasi MCP melalui satu endpoint, dan menyediakan pilihan tunnel agar endpoint tersebut dapat diakses dari luar perangkat.
 
-## Struktur Paket
+McpBase memang dirancang untuk otomasi perangkat yang kuat. Dengan izin dan konfigurasi yang sesuai, MCP client dapat membaca/menulis file, membaca serta mengontrol UI Android, membuka aplikasi, mengakses informasi perangkat, menjalankan perintah melalui Termux, dan menggunakan tunnel publik. Kemampuan tersebut adalah bagian inti dari desain aplikasi, bukan fitur sampingan.
 
-Seluruh kode sumber berada di `app/src/main/java/io/github/hafefrock/mcpbase/`:
+## Fitur utama
 
-- `server/` — Server HTTP Ktor CIO (hanya `127.0.0.1:8765`), negosiasi `protocolVersion`, router JSON-RPC 2.0 (`initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`), batas body 1 MB (`413`), `/health`, serta ring buffer log request 200 entri dengan path tersamar.
-- `auth/` — Lapisan `AuthGate` terpisah (`BearerAndPathAuthGate`) yang mendukung header `Authorization: Bearer <token>` dan path `/mcp/{token}`, token acak 32 byte berawalan `mb_` dalam `EncryptedSharedPreferences`, perbandingan `MessageDigest.isEqual`, dan penolakan token lewat query string.
-- `apps/` — Interface `McpApp`, `AppRegistry` untuk menggabungkan tools berawalan `<id>_`, dan contoh `DemoMcpApp` (`demo_ping`, `demo_echo`).
-- `tunnel/` — Abstraksi `TunnelProvider`, `ManualTunnelProvider`, `SshTunnelProvider` (`sshj` ke `localhost.run` dengan reconnect backoff & parser URL `.lhr.life`), `CloudflareTunnelProvider` (quick tunnel `cloudflared`) dan `ZrokTunnelProvider` (`zrok2` dengan nama reserved sehingga alamat publik tetap; token akun dan nama diisi di Pengaturan, disimpan terenkripsi), keduanya menjalankan program yang dibundel di APK sebagai `libcloudflared.so` / `libzrok2.so` dengan reconnect backoff, serta `TunnelRegistry` (DataStore).
-- `service/` — `McpForegroundService` (`foregroundServiceType="specialUse"`) yang mengelola siklus hidup server & tunnel sekaligus memperbarui notifikasi. Layanan ini juga memantau jaringan bawaan (`NetworkRestartPolicy`, `NetworkMonitor`) dan memulai ulang tunnel saat internet kembali setelah putus, saat jaringan berpindah (misalnya Wi-Fi ke data seluler), atau saat tunnel berstatus Error ketika jaringan tersedia.
-- `ui/` — Antarmuka Material 3 tema gelap dengan 3 tab (`Beranda`, `Aplikasi`, `Pengaturan`), bottom sheet salin pengaturan klien MCP, dan layar log request.
+- Server MCP Streamable HTTP lokal pada `127.0.0.1:8765`.
+- JSON-RPC MCP dengan dukungan `initialize`, `notifications/initialized`, `ping`, `tools/list`, dan `tools/call`.
+- Satu endpoint untuk banyak aplikasi MCP dengan penamaan tool `<app_id>_<tool_name>`.
+- Autentikasi melalui header `Authorization: Bearer <token>` atau token pada path `/mcp/{token}`.
+- Token acak berawalan `mb_`, disimpan menggunakan encrypted storage Android, dan dapat dibuat ulang dari Pengaturan.
+- Batas ukuran request body 1 MiB dan ring buffer log request lokal dengan path yang disamarkan.
+- Foreground service untuk menjaga server dan tunnel tetap aktif saat aplikasi berada di latar belakang.
+- Pemantauan perubahan koneksi dan restart tunnel ketika jaringan berubah atau kembali tersedia.
+- Tunnel manual, SSH ke `localhost.run`, Cloudflare Quick Tunnel, dan zrok.
+- Antarmuka Compose Material 3 dengan tab Beranda, Aplikasi, Pengaturan, dan log request.
 
-## Cara Build dan Menjalankan Test
+## MCP apps bawaan
 
-Pastikan Android SDK dan JDK 17+ tersedia, lalu jalankan dari direktori root proyek:
+Aplikasi MCP didaftarkan di `McpBaseContainer.kt` dan dapat diaktifkan atau dinonaktifkan dari tab **Aplikasi**. Tool hanya diekspos ketika app terkait aktif dan prasyaratnya tersedia.
+
+### Demo (`demo`)
+
+Contoh app sederhana untuk pengujian integrasi MCP, termasuk tool seperti `demo_ping` dan `demo_echo`.
+
+### Notes (`notes`)
+
+Catatan lokal yang disimpan ke file JSON di private app storage. Cocok sebagai contoh app yang memiliki state persisten.
+
+### Device (`device`)
+
+Menyediakan informasi dan kontrol perangkat yang didukung aplikasi, seperti informasi baterai, perangkat, jaringan, volume, brightness, dan screen timeout. Ketersediaan operasi tertentu bergantung pada versi Android dan izin yang diberikan.
+
+### Files (`files`)
+
+Membaca, menulis, dan membuat daftar file melalui salah satu dari dua root yang dipilih pengguna:
+
+- **SAF folder**: folder yang dipilih melalui Android Storage Access Framework.
+- **Device storage**: penyimpanan perangkat ketika izin All Files Access tersedia.
+
+Tool Files memvalidasi path relatif dan menolak path absolut maupun segmen `.` dan `..` untuk mencegah keluar dari root yang dipilih. Operasi write adalah kemampuan yang disengaja; jangan aktifkan app ini jika MCP client tidak boleh memodifikasi file.
+
+### Screen (`screen`)
+
+Dengan Accessibility Service aktif, app ini dapat:
+
+- membaca hierarki UI yang sedang terlihat;
+- membaca teks, label, view ID, bounds, dan status interaktif;
+- melakukan tap berdasarkan teks, content description, view ID, atau koordinat;
+- memasukkan teks ke field yang sesuai;
+- melakukan scroll;
+- menjalankan aksi global seperti Back, Home, Recents, Notifications, dan Quick Settings;
+- membuka aplikasi lain.
+
+Kemampuan ini memang ditujukan untuk otomasi Android dan dapat berinteraksi dengan aplikasi lain sesuai izin accessibility yang diberikan.
+
+### Termux (`termux`)
+
+Mengirim perintah ke Termux melalui `com.termux.RUN_COMMAND`. Dukungan mencakup:
+
+- menjalankan command melalui `bash -lc`;
+- menjalankan executable dengan argument terpisah;
+- menjalankan script;
+- menentukan working directory;
+- menunggu stdout, stderr, exit code, dan timeout;
+- memasang package melalui alur Termux yang disediakan aplikasi.
+
+Fitur ini memang dimaksudkan untuk eksekusi perintah perangkat melalui Termux. Gunakan hanya dengan MCP client yang Anda percaya.
+
+### Installed Apps (`installed_apps`)
+
+Menampilkan aplikasi yang tersedia untuk dijalankan dan membantu membuka aplikasi berdasarkan nama tampilan atau package name.
+
+## Arsitektur paket
+
+Seluruh kode utama berada di `app/src/main/java/io/github/hafefrock/mcpbase/`:
+
+- `server/` — server HTTP Ktor CIO, routing MCP, JSON-RPC handler, `/health`, batas body, dan request log.
+- `auth/` — `AuthGate`, bearer/path authentication, token generator, encrypted token store, dan masking token.
+- `apps/` — interface `McpApp`, `AppRegistry`, app bawaan, bridge Android, SAF storage, accessibility service, dan Termux bridge.
+- `tunnel/` — `TunnelProvider`, registry, preferences, SSH/Cloudflare/zrok provider, parser URL, reconnect policy, dan penyimpanan kredensial zrok terenkripsi.
+- `service/` — foreground service, quick settings tile, network monitor, network restart policy, dan service preferences.
+- `ui/` — layar Compose, client setup presets, view model, request log, serta tema cyberpunk.
+
+## Endpoint HTTP
+
+Server lokal menggunakan port `8765` secara default.
+
+| Method | Path | Auth | Keterangan |
+|---|---|---|---|
+| `GET` | `/health` | Tidak | Health check sederhana yang mengembalikan status server aktif. |
+| `POST` | `/mcp` | Bearer header | Endpoint MCP utama. |
+| `POST` | `/mcp/{token}` | Token path | Alternatif endpoint MCP dengan token pada path. |
+| `GET` | `/mcp` atau `/mcp/{token}` | Tidak relevan | Mengembalikan `405 Method Not Allowed`; MCP menggunakan `POST`. |
+
+Token melalui query string seperti `?token=...` atau `?access_token=...` ditolak. Untuk mengurangi kemungkinan token muncul pada log proxy atau tunnel, gunakan header `Authorization` jika client mendukungnya.
+
+`/health` tidak memerlukan autentikasi karena ditujukan untuk health check. Ketika tunnel publik aktif, endpoint tersebut juga dapat terlihat dari URL publik.
+
+## Keamanan dan model penggunaan
+
+McpBase sengaja memberikan kemampuan otomasi yang luas. Perlakukan MCP client dan URL tunnel sebagai akses administratif ke perangkat.
+
+### Rekomendasi penggunaan
+
+1. Gunakan token yang dibuat aplikasi dan jangan membagikannya di chat, issue, screenshot, atau repository.
+2. Pilih MCP client yang Anda percaya sebelum mengaktifkan `Files`, `Screen`, atau `Termux`.
+3. Gunakan header `Authorization: Bearer <token>` jika memungkinkan, bukan token pada URL path.
+4. Aktifkan hanya app MCP dan permission yang benar-benar diperlukan.
+5. Hentikan server atau tunnel ketika tidak digunakan.
+6. Jika token dicurigai bocor, gunakan **Buat ulang token**. Token lama akan tidak berlaku.
+7. Ingat bahwa token pada URL path dapat tercatat oleh proxy, tunnel provider, atau log pihak ketiga meskipun log internal aplikasi sudah melakukan masking.
+8. Jangan mengekspos tunnel ke internet umum tanpa memahami bahwa request yang lolos autentikasi dapat membaca/menulis file, mengontrol UI, atau menjalankan command sesuai app yang aktif.
+
+## Permission Android
+
+Beberapa fitur memerlukan izin khusus dan tidak aktif sebelum izin diberikan:
+
+- `INTERNET` dan `ACCESS_NETWORK_STATE` — server, tunnel, dan pemantauan jaringan.
+- `FOREGROUND_SERVICE` dan `FOREGROUND_SERVICE_SPECIAL_USE` — menjaga server/tunnel berjalan sebagai foreground service.
+- `POST_NOTIFICATIONS` — notifikasi status service pada versi Android yang memerlukannya.
+- `MANAGE_EXTERNAL_STORAGE` — akses device storage untuk app `files` ketika mode All Files Access dipilih.
+- Storage Access Framework — akses ke folder yang dipilih pengguna tanpa memberikan akses seluruh storage.
+- `BIND_ACCESSIBILITY_SERVICE` — membaca dan mengontrol UI untuk app `screen`.
+- `PACKAGE_USAGE_STATS` — informasi penggunaan aplikasi tertentu pada app `device`.
+- `WRITE_SETTINGS` — operasi pengaturan perangkat tertentu seperti brightness atau screen timeout.
+- `QUERY_ALL_PACKAGES` — menemukan aplikasi yang terpasang untuk app `installed_apps`.
+- `com.termux.permission.RUN_COMMAND` — mengirim command ke Termux untuk app `termux`.
+
+Android tetap meminta persetujuan pengguna untuk permission khusus melalui layar pengaturan sistem. Cabut permission tersebut dari Pengaturan Android jika fitur terkait tidak lagi diperlukan.
+
+## Tunnel
+
+Provider yang tersedia:
+
+- **Manual** — memakai URL publik yang Anda masukkan sendiri.
+- **SSH / localhost.run** — reverse forwarding melalui SSH dengan reconnect dan parser URL `.lhr.life`.
+- **Cloudflare** — menjalankan `cloudflared` yang dibundel di APK sebagai `libcloudflared.so`.
+- **zrok** — menjalankan `zrok2` yang dibundel di APK sebagai `libzrok2.so`, dengan reserved name agar alamat publik tetap.
+
+Kredensial zrok disimpan secara terenkripsi. Tunnel diarahkan ke server lokal pada `127.0.0.1:8765`; server tidak bind langsung ke `0.0.0.0`.
+
+## Prasyarat development
+
+- Android SDK dengan platform/build tools yang sesuai dengan `compileSdk` pada `app/build.gradle.kts`.
+- JDK 17 atau lebih baru untuk menjalankan Gradle/Android Gradle Plugin.
+- JDK lengkap yang menyediakan `javac`, bukan hanya Java runtime.
+- `ANDROID_HOME` atau konfigurasi SDK Android yang valid.
+- Perangkat/emulator Android untuk menjalankan aplikasi secara nyata.
+
+## Build dan test
+
+Jalankan dari root repository:
 
 ```bash
 # Build APK debug
-gradle :app:assembleDebug
+./gradlew :app:assembleDebug
 
-# Jalankan seluruh unit test JVM
-gradle :app:testDebugUnitTest
+# Jalankan unit test JVM
+./gradlew :app:testDebugUnitTest
+
+# Lihat daftar task Gradle
+./gradlew tasks
 ```
 
-> Catatan: Jangan simpan API key atau rahasia di dalam kode sumber. File `.env`, `local.properties`, dan keystore sudah dikecualikan di `.gitignore`.
+Jika Android SDK tidak terdeteksi, atur `ANDROID_HOME` atau buat `local.properties` yang berisi path SDK lokal, misalnya:
 
-## Cara Menambah `McpApp` Baru
+```properties
+sdk.dir=/path/ke/Android/Sdk
+```
 
-1. Buat satu file Kotlin baru di `app/src/main/java/io/github/hafefrock/mcpbase/apps/`, misalnya `NotesMcpApp.kt`, yang mengimplementasikan `McpApp`:
+File `local.properties`, `.env`, dan keystore tidak boleh di-commit. Periksa `.gitignore` sebelum menambahkan file konfigurasi lokal.
+
+## Menjalankan dan mengonfigurasi aplikasi
+
+1. Build dan pasang APK debug pada perangkat Android.
+2. Buka McpBase dan berikan permission yang diperlukan oleh fitur yang ingin digunakan.
+3. Pilih app MCP yang ingin diaktifkan pada tab **Aplikasi**.
+4. Pada tab **Pengaturan**, periksa token dan pilih tunnel jika client berada di luar perangkat.
+5. Jalankan server dari Beranda.
+6. Salin konfigurasi client dari bottom sheet konfigurasi MCP.
+7. Uji koneksi menggunakan `/health`, lalu gunakan endpoint MCP dengan autentikasi.
+
+Untuk integrasi Termux, pastikan Termux terpasang dari sumber yang kompatibel, permission `RUN_COMMAND` tersedia, dan konfigurasi Termux mengizinkan external apps sesuai kebutuhan integrasi.
+
+## Menambah `McpApp` baru
+
+1. Buat file Kotlin di `app/src/main/java/io/github/hafefrock/mcpbase/apps/` yang mengimplementasikan `McpApp`.
+2. Gunakan ID yang unik dan stabil. Nama tool yang diekspos akan menjadi `<id>_<tool_name>`.
+3. Definisikan `McpToolDefinition` dengan schema input yang ketat.
+4. Validasi semua argument di `callTool` dan kembalikan `isError = true` untuk input tidak valid.
+5. Daftarkan instance di `McpBaseContainer.kt`.
+6. Tambahkan unit test untuk input valid, input invalid, state, dan operasi yang memiliki efek samping.
+
+Contoh minimal:
 
 ```kotlin
-package io.github.hafefrock.mcpbase.apps
-
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonObject
-
 class NotesMcpApp(initialActive: Boolean = true) : McpApp {
   override val id: String = "notes"
   override val name: String = "Notes"
@@ -51,72 +209,57 @@ class NotesMcpApp(initialActive: Boolean = true) : McpApp {
       inputSchema = buildJsonObject {
         put("type", "object")
         putJsonObject("properties") {}
+        put("additionalProperties", false)
       },
-    )
+    ),
   )
 
-  override suspend fun callTool(toolName: String, arguments: JsonObject?): McpToolResult {
+  override suspend fun callTool(
+    toolName: String,
+    arguments: JsonObject?,
+  ): McpToolResult {
     return when (toolName) {
       "list" -> McpToolResult(listOf(McpToolContent(text = "Catatan 1")))
-      else -> McpToolResult(listOf(McpToolContent(text = "Tool tidak dikenal")), isError = true)
+      else -> McpToolResult(
+        listOf(McpToolContent(text = "Tool tidak dikenal")),
+        isError = true,
+      )
     }
   }
 }
 ```
 
-2. Daftarkan instance aplikasi tersebut di `McpBaseContainer.kt`:
+## Menambah `TunnelProvider` baru
 
-```kotlin
-val appRegistry: AppRegistry = AppRegistry(
-  initialApps = listOf(DemoMcpApp(), NotesMcpApp()),
-)
+1. Buat kelas di `app/src/main/java/io/github/hafefrock/mcpbase/tunnel/` yang mengimplementasikan `TunnelProvider`.
+2. Kelola state `Idle`, `Starting`, `Running`, dan `Error` secara konsisten.
+3. Pastikan proses/koneksi dihentikan pada `stop()` dan coroutine dapat dibatalkan.
+4. Jangan menulis credential atau token ke log.
+5. Tambahkan provider ke `tunnelRegistry` di `McpBaseContainer.kt`.
+6. Tambahkan unit test untuk URL parser, start/stop, reconnect, error, dan redaction credential.
+
+## Struktur test
+
+Test berada di `app/src/test/java/io/github/hafefrock/mcpbase/` dan mencakup antara lain:
+
+- `McpServerTest`
+- `EncryptedTokenStoreRecoveryTest`
+- `CloudflareUrlParserTest`
+- `LhrLifeHostParserTest`
+- `NetworkRestartPolicyTest`
+- `SensitiveScreenGuardTest`
+- `TunnelTest`
+- `ZrokTunnelTest`
+- `BuiltInAppsTest`
+
+Sebelum membuat pull request, jalankan unit test dan verifikasi working tree:
+
+```bash
+./gradlew :app:testDebugUnitTest
+
+git status --short
 ```
 
-Setelah terdaftar, tools akan otomatis diekspos di `tools/list` sebagai `notes_list` saat aktif, dan muncul di tab **Aplikasi**.
+## Lisensi dan kontribusi
 
-## Cara Menambah `TunnelProvider` Baru
-
-1. Buat kelas baru di `app/src/main/java/io/github/hafefrock/mcpbase/tunnel/` yang mengimplementasikan `TunnelProvider`:
-
-```kotlin
-package io.github.hafefrock.mcpbase.tunnel
-
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-
-class CustomTunnelProvider : TunnelProvider {
-  override val id: String = "custom"
-  override val displayName: String = "Custom Tunnel"
-
-  private val _state = MutableStateFlow<TunnelState>(TunnelState.Idle)
-  override val state: StateFlow<TunnelState> = _state.asStateFlow()
-
-  override suspend fun start(localPort: Int) {
-    _state.value = TunnelState.Starting
-    // Jalankan proses/koneksi tunnel ke 127.0.0.1:$localPort lalu emit Running(publicUrl)
-  }
-
-  override suspend fun stop() {
-    // Hentikan tunnel dan kembalikan ke Idle
-    _state.value = TunnelState.Idle
-  }
-}
-```
-
-2. Tambahkan instance provider tersebut ke `tunnelRegistry` di `McpBaseContainer.kt`:
-
-```kotlin
-val tunnelRegistry = TunnelRegistry(
-  providers = listOf(
-    manualTunnelProvider,
-    sshTunnelProvider,
-    cloudflareTunnelProvider,
-    zrokTunnelProvider,
-    CustomTunnelProvider(),
-  ),
-  prefsStore = tunnelPreferencesStore,
-)
-```
-
-Provider baru akan langsung tersedia di dropdown **Pengaturan -> TUNNEL -> Penyedia** dan tersimpan otomatis di DataStore.
+Periksa file lisensi repository dan lisensi binary/dependency yang dibundel sebelum mendistribusikan APK. Saat menambahkan app atau provider, sertakan dokumentasi permission, dampak keamanan, validasi input, dan test yang relevan.
