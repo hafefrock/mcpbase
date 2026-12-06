@@ -50,6 +50,8 @@ import io.github.hafefrock.mcpbase.ui.theme.JetBrainsMonoFontFamily
 import io.github.hafefrock.mcpbase.ui.theme.LocalAppTheme
 import io.github.hafefrock.mcpbase.ui.theme.themeAtmosphereBackground
 import io.github.hafefrock.mcpbase.ui.theme.themeCardAccents
+import android.text.format.DateFormat
+import java.util.Date
 
 @Composable
 fun AplikasiScreen(
@@ -335,6 +337,37 @@ private fun ExternalConnectorDiscoverySection(
           Text("Tidak dapat digunakan: ${issue.packageName.ifBlank { "Package tidak diketahui" }}")
           issue.connectorId?.let { Text("Connector: $it", style = MaterialTheme.typography.bodySmall) }
           Text(issue.reason, color = colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
+        }
+      }
+    }
+    if (state.cachedToolLists.isNotEmpty()) {
+      Surface(
+        color = colorScheme.surface,
+        shape = CyberShapes.card(theme),
+        border = BorderStroke(1.dp, colorScheme.outline),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text("Snapshot daftar tool tersimpan", style = MaterialTheme.typography.titleSmall)
+          Text(
+            "Ini hanya catatan terakhir. McpBase tidak memakai snapshot cache untuk mengekspos atau menjalankan tool.",
+            style = MaterialTheme.typography.bodySmall,
+            color = colorScheme.onSurfaceVariant,
+          )
+          state.cachedToolLists.forEach { cached ->
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("${cached.connectorId} · ${cached.packageName}", style = MaterialTheme.typography.bodyMedium)
+            Text(
+              "Versi saat dicatat: ${cached.versionName} (${cached.versionCode}) · ${cached.toolCount} tool",
+              style = MaterialTheme.typography.bodySmall,
+              color = colorScheme.onSurfaceVariant,
+            )
+            Text(
+              "Terakhir diperbarui: ${DateFormat.format("dd MMM yyyy, HH:mm", Date(cached.fetchedAtEpochMillis))}",
+              style = MaterialTheme.typography.bodySmall,
+              color = colorScheme.onSurfaceVariant,
+            )
+          }
         }
       }
     }

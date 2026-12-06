@@ -38,7 +38,6 @@ Tujuan arsitektur akhirnya:
 ### 2.2 Kekurangan utama
 
 - Notifikasi MCP server-initiated `tools/list_changed` belum didukung; perubahan registry terlihat melalui revision internal dan daftar tool pada request berikutnya.
-- Snapshot connector yang pernah ditemukan belum disimpan.
 - Belum ada kontrol dan persetujuan granular per tool.
 - Belum ada rate limiting atau pembatasan percobaan token gagal.
 - Belum ada workflow release signed APK dan GitHub Releases.
@@ -235,11 +234,13 @@ Catatan: server MCP saat ini belum mendukung notifikasi server-initiated `tools/
 
 ### 3.4 Cache dan persistensi
 
-- [ ] Cache daftar tool dengan timestamp dan versi connector.
+- [x] Simpan snapshot daftar tool tervalidasi dengan timestamp dan versi connector.
 - [x] Jangan mengekspos cache lama jika connector tidak tervalidasi.
 - [x] Simpan status enable/disable pengguna.
 - [x] Pulihkan pilihan pengguna setelah restart aplikasi.
-- [x] Invalidasi descriptor saat versi atau daftar tool berubah (descriptor tervalidasi ulang; tidak ada cache tool persisten).
+- [x] Perbarui snapshot setelah descriptor live tervalidasi; perubahan versi atau identitas tidak membuat cache lama aktif.
+
+Catatan: snapshot hanya ditampilkan sebagai riwayat waktu/versi/jumlah tool. Isinya tidak digunakan untuk registry, `tools/list`, atau `tools/call`; connector harus diverifikasi dan memberikan descriptor live yang valid terlebih dahulu.
 
 ### 3.5 UI tombol tambah aplikasi
 

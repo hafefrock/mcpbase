@@ -27,6 +27,8 @@ class ExternalConnectorManager(
   private val approvalStore: ExternalConnectorApprovalStore,
   private val connectorSource: ExternalConnectorSource =
     ExternalConnectorDiscovery(context.applicationContext.packageManager),
+  private val toolCacheStore: ExternalConnectorToolCacheStore =
+    DataStoreExternalConnectorToolCacheStore(context.applicationContext),
 ) {
   private val appContext = context.applicationContext
   private val packageManager = appContext.packageManager
@@ -47,12 +49,18 @@ class ExternalConnectorManager(
   suspend fun refresh(): ExternalConnectorDiscoveryResult = refreshMutex.withLock {
     _discoveryState.value = _discoveryState.value.copy(isScanning = true)
     try {
+      _discoveryState.value = _discoveryState.value.copy(cachedToolLists = loadCacheMetadata())
       val raw = withContext(Dispatchers.IO) { connectorSource.discover() }
       val pendingRestores = mutableListOf<Pair<ExternalMcpApp, ExternalConnectorCandidate>>()
       val finalized = mutex.withLock {
         val result = rejectBuiltInIdCollisions(raw)
         reconcile(result, pendingRestores)
-        _discoveryState.value = ExternalConnectorDiscoveryUiState(isScanning = false, result = result)
+        _discoveryState.value =
+          ExternalConnectorDiscoveryUiState(
+            isScanning = false,
+            result = result,
+            cachedToolLists = loadCacheMetadata(),
+          )
         result
       }
       for ((app, candidate) in pendingRestores) {
@@ -91,7 +99,12 @@ class ExternalConnectorManager(
           candidates = emptyList(),
           issues = listOf(ExternalConnectorIssue("", null, "Discovery connector gagal; coba pindai ulang.")),
         )
-      _discoveryState.value = ExternalConnectorDiscoveryUiState(isScanning = false, result = failureResult)
+      _discoveryState.value =
+        ExternalConnectorDiscoveryUiState(
+          isScanning = false,
+          result = failureResult,
+          cachedToolLists = _discoveryState.value.cachedToolLists,
+        )
       failureResult
     }
   }
@@ -249,6 +262,7 @@ class ExternalConnectorManager(
         )
       }
       approvalStore.revoke(connectorId)
+      removeToolCache(connectorId)
       val candidate = candidates[connectorId]
       val result = _discoveryState.value.result
       if (candidate != null && result != null) {
@@ -276,8 +290,9 @@ class ExternalConnectorManager(
         reason = "Persetujuan connector dicabut oleh pengguna.",
         clearDescriptors = true,
       )
-      approvalStore.revoke(connectorId)
-    } ?: approvalStore.revoke(connectorId)
+    }
+    approvalStore.revoke(connectorId)
+    removeToolCache(connectorId)
   }
 
   fun close() {
@@ -296,6 +311,7 @@ class ExternalConnectorManager(
   ) {
     val validById = result.candidates.associateBy { it.connectorId }
     val approvals = approvalStore.current()
+    val cachedEntries = loadCacheEntries()
     val disappeared = externalApps.keys - validById.keys
     for (connectorId in disappeared) {
       val app = externalApps.remove(connectorId) ?: continue
@@ -306,7 +322,10 @@ class ExternalConnectorManager(
       )
       appRegistry.unregister(connectorId)
       val packageInstalled = packageInstalled(app.packageName.orEmpty())
-      if (packageInstalled == false) approvalStore.revoke(connectorId)
+      if (packageInstalled == false) {
+        approvalStore.revoke(connectorId)
+        removeToolCache(connectorId)
+      }
       candidates.remove(connectorId)
       reconnectJobs.remove(connectorId)?.cancel()
     }
@@ -324,6 +343,14 @@ class ExternalConnectorManager(
         appRegistry.setAppActive(candidate.connectorId, false)
         appRegistry.unregister(candidate.connectorId)
         externalApps.remove(candidate.connectorId)
+        removeToolCache(candidate.connectorId)
+      }
+
+      val cachedIdentity = cachedEntries.firstOrNull { it.connectorId == candidate.connectorId }
+      if (cachedIdentity != null &&
+        (cachedIdentity.packageName != candidate.packageName || cachedIdentity.signerSha256 != candidate.signerSha256)
+      ) {
+        removeToolCache(candidate.connectorId)
       }
 
       val app = ensureRegistered(candidate)
@@ -378,6 +405,9 @@ class ExternalConnectorManager(
         candidate = candidate,
         onChanged = { appRegistry.refreshApp(it) },
         onConnectionLost = ::scheduleReconnect,
+        onToolsValidated = { validatedCandidate, descriptorJson, toolCount ->
+          scope.launch { persistToolCache(validatedCandidate, descriptorJson, toolCount) }
+        },
       )
     externalApps[candidate.connectorId] = app
     appRegistry.register(app)
@@ -402,7 +432,65 @@ class ExternalConnectorManager(
   }
 
   private fun publishDiscoveryResult(result: ExternalConnectorDiscoveryResult) {
-    _discoveryState.value = ExternalConnectorDiscoveryUiState(isScanning = false, result = result)
+    _discoveryState.value =
+      _discoveryState.value.copy(isScanning = false, result = result)
+  }
+
+  private suspend fun loadCacheEntries(): List<ExternalConnectorToolCacheEntry> =
+    try {
+      toolCacheStore.all()
+    } catch (cancelled: CancellationException) {
+      throw cancelled
+    } catch (_: Exception) {
+      emptyList()
+    }
+
+  private suspend fun loadCacheMetadata(): List<ExternalConnectorToolCacheMetadata> =
+    loadCacheEntries()
+      .map(ExternalConnectorToolCacheEntry::toMetadata)
+      .sortedBy { it.connectorId }
+
+  private suspend fun removeToolCache(connectorId: String) {
+    try {
+      toolCacheStore.remove(connectorId)
+    } catch (cancelled: CancellationException) {
+      throw cancelled
+    } catch (_: Exception) {
+      return
+    }
+    _discoveryState.value = _discoveryState.value.copy(cachedToolLists = loadCacheMetadata())
+  }
+
+  private suspend fun persistToolCache(
+    candidate: ExternalConnectorCandidate,
+    descriptorJson: String,
+    toolCount: Int,
+  ) = mutex.withLock {
+    val app = externalApps[candidate.connectorId] ?: return@withLock
+    val currentCandidate = candidates[candidate.connectorId] ?: return@withLock
+    val approval = approvalStore.current().firstOrNull { it.connectorId == candidate.connectorId }
+    if (currentCandidate != candidate || !app.isTrusted || !matches(approval, candidate)) return@withLock
+
+    val entry =
+      ExternalConnectorToolCacheEntry(
+        connectorId = candidate.connectorId,
+        packageName = candidate.packageName,
+        signerSha256 = candidate.signerSha256,
+        contractVersion = candidate.contractVersion,
+        versionName = candidate.versionName,
+        versionCode = candidate.versionCode,
+        fetchedAtEpochMillis = System.currentTimeMillis(),
+        toolCount = toolCount,
+        descriptorJson = descriptorJson,
+      )
+    try {
+      toolCacheStore.save(entry)
+      _discoveryState.value = _discoveryState.value.copy(cachedToolLists = loadCacheMetadata())
+    } catch (cancelled: CancellationException) {
+      throw cancelled
+    } catch (_: Exception) {
+      // Cache failure must never block a successfully validated live connector.
+    }
   }
 
   private fun isBuiltInId(connectorId: String): Boolean =

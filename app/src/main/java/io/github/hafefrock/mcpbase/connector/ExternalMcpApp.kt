@@ -17,6 +17,7 @@ class ExternalMcpApp(
   candidate: ExternalConnectorCandidate,
   private val onChanged: (String) -> Unit,
   private val onConnectionLost: (String) -> Unit,
+  private val onToolsValidated: (ExternalConnectorCandidate, String, Int) -> Unit,
 ) : McpApp {
   private val appContext = context.applicationContext
   private val connectionGeneration = AtomicLong(0L)
@@ -135,13 +136,18 @@ class ExternalMcpApp(
     lateinit var connectingClient: ExternalConnectorServiceClient
     connectingClient = ExternalConnectorServiceClient(
         context = appContext,
-        candidate = descriptor,
-        onToolsChanged = { updated ->
+      candidate = descriptor,
+      onToolsChanged = { updated ->
           if (isCurrent(generation, connectingClient)) {
             toolSnapshot = updated
             _connectionStatus = if (isActive) ExternalConnectorStatus.ENABLED else ExternalConnectorStatus.CONNECTED
             _connectionReason = null
             onChanged(id)
+          }
+        },
+        onDescriptorValidated = { validatedDescriptor, toolCount ->
+          if (isCurrent(generation, connectingClient)) {
+            onToolsValidated(descriptor, validatedDescriptor, toolCount)
           }
         },
         onConnectionLost = { if (isCurrent(generation, connectingClient)) handleConnectionLost() },

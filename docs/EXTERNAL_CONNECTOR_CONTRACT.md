@@ -134,6 +134,10 @@ Kode stabil v1: `INVALID_ARGUMENTS`, `TOOL_NOT_FOUND`, `APP_UNAVAILABLE`, `TIMEO
 
 Jika capability `status` didukung, return JSON seperti `{"available":true,"appVersion":"1.2.3","contractVersion":1}`. `available` wajib boolean; `appVersion` harus berasal dari versi aplikasi yang terpasang. Jangan memasukkan data pengguna atau rahasia ke status.
 
+### 3.4 Snapshot cache descriptor
+
+Consumer boleh menyimpan descriptor tool yang sudah lolos verifikasi identitas Binder, pemeriksaan kontrak, dan parsing schema. Simpan package, connector ID, fingerprint signer, contract version, versi aplikasi dari `PackageManager`, waktu pengambilan, jumlah tool, dan descriptor yang tervalidasi. Snapshot ini hanya untuk riwayat/diagnostik; jangan gunakan untuk mengisi registry atau menjawab `tools/list`/`tools/call` setelah proses dimulai ulang atau connector offline. Hubungkan ulang dan ambil descriptor live yang tervalidasi sebelum tool diekspos. Hapus snapshot saat persetujuan dicabut, package di-uninstall, atau package/signer berubah.
+
 ## 4. Versi dan kompatibilitas
 
 `contractVersion` adalah major integer. Versi 1 menggunakan AIDL package `io.github.hafefrock.mcpbase.connector`. Perubahan aditif yang mempertahankan semantik dapat tetap di major 1; consumer wajib mengabaikan field JSON yang tidak dikenal. Perubahan yang menghapus/mengubah arti method, field wajib, atau callback memerlukan major baru dan interface AIDL baru atau negosiasi eksplisit. Consumer yang tidak mengenali major harus menolak bind/use tool dan menunjukkan alasan aman, bukan menebak.

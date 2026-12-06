@@ -39,6 +39,7 @@ class ExternalConnectorServiceClient(
   context: Context,
   private val candidate: ExternalConnectorCandidate,
   private val onToolsChanged: (List<McpToolDefinition>) -> Unit,
+  private val onDescriptorValidated: (String, Int) -> Unit,
   private val onConnectionLost: () -> Unit,
   private val onDescriptorError: () -> Unit,
 ) {
@@ -297,7 +298,9 @@ class ExternalConnectorServiceClient(
 
   private fun loadTools(activeService: IMcpConnector): List<McpToolDefinition> {
     val descriptor = activeService.listTools()
-    return ExternalConnectorToolDescriptorParser.parse(descriptor, candidate.connectorId)
+    val tools = ExternalConnectorToolDescriptorParser.parse(descriptor, candidate.connectorId)
+    onDescriptorValidated(descriptor, tools.size)
+    return tools
   }
 
   private fun parseResult(resultJson: String): McpToolResult {

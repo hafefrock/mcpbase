@@ -21,6 +21,7 @@ import io.github.hafefrock.mcpbase.auth.BearerAndPathAuthGate
 import io.github.hafefrock.mcpbase.auth.EncryptedTokenStore
 import io.github.hafefrock.mcpbase.auth.TokenStore
 import io.github.hafefrock.mcpbase.connector.DataStoreExternalConnectorApprovalStore
+import io.github.hafefrock.mcpbase.connector.DataStoreExternalConnectorToolCacheStore
 import io.github.hafefrock.mcpbase.connector.ExternalConnectorManager
 import io.github.hafefrock.mcpbase.server.McpHttpServer
 import io.github.hafefrock.mcpbase.server.McpProtocol
@@ -84,11 +85,13 @@ class McpBaseContainer(
         )
     )
   val externalConnectorApprovalStore = DataStoreExternalConnectorApprovalStore(appContext)
+  val externalConnectorToolCacheStore = DataStoreExternalConnectorToolCacheStore(appContext)
   val externalConnectorManager =
     ExternalConnectorManager(
       context = appContext,
       appRegistry = appRegistry,
       approvalStore = externalConnectorApprovalStore,
+      toolCacheStore = externalConnectorToolCacheStore,
     )
   val logBuffer: RequestLogBuffer = RequestLogBuffer()
   val mcpHttpServer: McpHttpServer =
