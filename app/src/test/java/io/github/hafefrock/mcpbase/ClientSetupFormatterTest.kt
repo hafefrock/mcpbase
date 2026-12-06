@@ -6,7 +6,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ClientSetupFormatterTest {
@@ -18,15 +17,13 @@ class ClientSetupFormatterTest {
     val token = "mb_testtoken9f3a"
 
     val claude = ClientSetupFormatter.format(ClientSetupPreset.CLAUDE, url, token)
-    assertTrue(claude.contains("https://abc123.lhr.life/mcp"))
-    assertTrue(claude.contains("Authorization: Bearer mb_testtoken9f3a"))
+    assertEquals("https://abc123.lhr.life/mcp/mb_testtoken9f3a", claude)
 
     val chatgpt = ClientSetupFormatter.format(ClientSetupPreset.CHATGPT, url, token)
     assertEquals("https://abc123.lhr.life/mcp/mb_testtoken9f3a", chatgpt)
 
     val gemini = ClientSetupFormatter.format(ClientSetupPreset.GEMINI, url, token)
-    assertTrue(gemini.contains("https://abc123.lhr.life/mcp/mb_testtoken9f3a"))
-    assertTrue(gemini.contains("Gemini web, Connected Apps"))
+    assertEquals("https://abc123.lhr.life/mcp/mb_testtoken9f3a", gemini)
 
     val genericJson = ClientSetupFormatter.format(ClientSetupPreset.GENERIC_JSON, url, token)
     val parsed = json.parseToJsonElement(genericJson).jsonObject

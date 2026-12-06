@@ -20,7 +20,7 @@
 
     <string name="sheet_title">Salin pengaturan untuk</string>
     <string name="sheet_claude_title">Claude</string>
-    <string name="sheet_claude_desc">URL /mcp dan header Authorization</string>
+    <string name="sheet_claude_desc">URL dengan kode di path · tanpa autentikasi</string>
     <string name="sheet_chatgpt_title">ChatGPT</string>
     <string name="sheet_chatgpt_desc">URL dengan kode di path · pilih No authentication</string>
     <string name="sheet_gemini_title">Gemini</string>

@@ -26,13 +26,11 @@ object ClientSetupFormatter {
   fun format(preset: ClientSetupPreset, publicUrl: String, token: String): String {
     val baseUrl = normalizeBaseUrl(publicUrl)
     return when (preset) {
-      ClientSetupPreset.CLAUDE ->
-        "URL: $baseUrl/mcp\nHeader: Authorization: Bearer $token"
-      // Hanya URL polos (tanpa awalan "URL:" atau catatan) supaya bisa langsung ditempel ke kolom
-      // URL server MCP di ChatGPT. Petunjuk "No authentication" ada di subtitle baris preset.
-      ClientSetupPreset.CHATGPT -> "$baseUrl/mcp/$token"
-      ClientSetupPreset.GEMINI ->
-        "URL: $baseUrl/mcp/$token\nCatatan: Tambahkan lewat Gemini web, Connected Apps"
+      // Claude, ChatGPT, dan Gemini: hanya URL polos dengan token di path (tanpa awalan "URL:"
+      // atau catatan) supaya bisa langsung ditempel ke kolom URL server MCP tanpa autentikasi.
+      ClientSetupPreset.CLAUDE,
+      ClientSetupPreset.CHATGPT,
+      ClientSetupPreset.GEMINI -> "$baseUrl/mcp/$token"
       ClientSetupPreset.GENERIC_JSON ->
         buildJsonObject {
           putJsonObject("mcpServers") {
