@@ -16,6 +16,8 @@ import io.github.hafefrock.mcpbase.server.ServerState
 import io.github.hafefrock.mcpbase.server.ServerStatus
 import io.github.hafefrock.mcpbase.service.McpForegroundService
 import io.github.hafefrock.mcpbase.tunnel.TunnelState
+import io.github.hafefrock.mcpbase.tunnel.ZrokCredentialsInfo
+import io.github.hafefrock.mcpbase.tunnel.ZrokTunnelProvider
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
 import java.net.HttpURLConnection
 import java.net.URL
@@ -71,6 +73,8 @@ data class McpBaseUiState(
   val selectedTunnelDisplayName: String = "",
   val tunnelState: TunnelState = TunnelState.Idle,
   val manualTunnelUrl: String = "",
+  val zrokHasToken: Boolean = false,
+  val zrokName: String = "",
   val requestLogs: List<RequestLogEntry> = emptyList(),
   val connectionTestResult: ConnectionTestResult? = null,
   val selectedTheme: AppTheme = AppTheme.DEFAULT,
@@ -127,8 +131,9 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
       container.tunnelRegistry.selectedProvider,
       activeTunnelStateFlow,
       container.manualTunnelProvider.manualUrlFlow,
-    ) { provider, tunnelState, manualUrl ->
-      TunnelUiSlice(provider.id, provider.displayName, tunnelState, manualUrl)
+      container.zrokCredentialStore.info,
+    ) { provider, tunnelState, manualUrl, zrokInfo ->
+      TunnelUiSlice(provider.id, provider.displayName, tunnelState, manualUrl, zrokInfo)
     }
 
   private val miscUiSliceFlow =
@@ -160,6 +165,8 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
         selectedTunnelDisplayName = tunnel.selectedDisplayName,
         tunnelState = tunnel.tunnelState,
         manualTunnelUrl = tunnel.manualUrl,
+        zrokHasToken = tunnel.zrokInfo.hasToken,
+        zrokName = tunnel.zrokInfo.name,
         requestLogs = misc.requestLogs,
         connectionTestResult = misc.connectionTestResult,
         selectedTheme = misc.selectedTheme,
@@ -179,6 +186,8 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
           selectedTunnelId = container.tunnelRegistry.selectedProvider.value.id,
           selectedTunnelDisplayName = container.tunnelRegistry.selectedProvider.value.displayName,
           tunnelState = container.tunnelRegistry.selectedProvider.value.state.value,
+          zrokHasToken = container.zrokCredentialStore.info.value.hasToken,
+          zrokName = container.zrokCredentialStore.info.value.name,
         ),
     )
 
@@ -297,6 +306,38 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
     }
   }
 
+  /**
+   * Menyimpan token akun zrok dan nama reserved. Token kosong berarti token tersimpan dipertahankan.
+   * Jika tunnel zrok sedang aktif, tunnel dijalankan ulang dengan data baru.
+   */
+  fun saveZrokCredentials(
+    token: String,
+    name: String,
+    savedMessage: String,
+    invalidNameMessage: String,
+  ) {
+    val cleanName = name.trim().lowercase()
+    if (!ZrokTunnelProvider.isValidName(cleanName)) {
+      _events.tryEmit(invalidNameMessage)
+      return
+    }
+    viewModelScope.launch {
+      val saved =
+        withContext(Dispatchers.IO) {
+          runCatching { container.zrokCredentialStore.save(token, cleanName) }
+        }
+      if (saved.isFailure) {
+        _events.tryEmit(saved.exceptionOrNull()?.message ?: "Gagal menyimpan akun zrok")
+        return@launch
+      }
+      _events.tryEmit(savedMessage)
+      val serverRunning = container.mcpHttpServer.state.value.status == ServerStatus.RUNNING
+      if (serverRunning && container.tunnelRegistry.selectedProvider.value.id == ZrokTunnelProvider.ID) {
+        runCatching { container.zrokTunnelProvider.start(container.mcpHttpServer.port) }
+      }
+    }
+  }
+
   fun selectTheme(theme: AppTheme) {
     viewModelScope.launch {
       container.themePreferencesStore.setSelectedTheme(theme)
@@ -379,6 +420,7 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
     val selectedDisplayName: String,
     val tunnelState: TunnelState,
     val manualUrl: String,
+    val zrokInfo: ZrokCredentialsInfo,
   )
 
   private data class MiscUiSlice(

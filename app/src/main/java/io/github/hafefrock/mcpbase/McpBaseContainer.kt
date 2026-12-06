@@ -26,11 +26,13 @@ import io.github.hafefrock.mcpbase.service.DataStoreServicePreferencesStore
 import io.github.hafefrock.mcpbase.service.ServicePreferencesStore
 import io.github.hafefrock.mcpbase.tunnel.CloudflareTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.DataStoreTunnelPreferencesStore
+import io.github.hafefrock.mcpbase.tunnel.EncryptedZrokCredentialStore
 import io.github.hafefrock.mcpbase.tunnel.ManualTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.SshTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.SshjLocalhostRunConnector
 import io.github.hafefrock.mcpbase.tunnel.TunnelPreferencesStore
 import io.github.hafefrock.mcpbase.tunnel.TunnelRegistry
+import io.github.hafefrock.mcpbase.tunnel.ZrokCredentialStore
 import io.github.hafefrock.mcpbase.tunnel.ZrokTunnelProvider
 import io.github.hafefrock.mcpbase.ui.theme.DataStoreThemePreferencesStore
 import io.github.hafefrock.mcpbase.ui.theme.ThemePreferencesStore
@@ -91,7 +93,16 @@ class McpBaseContainer(context: Context) {
       },
       workDir = { File(appContext.filesDir, "cloudflared") },
     )
-  val zrokTunnelProvider = ZrokTunnelProvider()
+  val zrokCredentialStore: ZrokCredentialStore = EncryptedZrokCredentialStore(appContext)
+  val zrokTunnelProvider =
+    ZrokTunnelProvider(
+      credentials = zrokCredentialStore,
+      binaryPath = {
+        File(appContext.applicationInfo.nativeLibraryDir, ZrokTunnelProvider.BINARY_NAME)
+          .absolutePath
+      },
+      workDir = { File(appContext.filesDir, "zrok2") },
+    )
   val tunnelRegistry =
     TunnelRegistry(
       providers =

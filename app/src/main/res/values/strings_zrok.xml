@@ -1,0 +1,13 @@
+<resources>
+    <string name="pengaturan_zrok_token_label">Token akun zrok</string>
+    <string name="pengaturan_zrok_token_saved">Tersimpan</string>
+    <string name="pengaturan_zrok_name_label">Nama reserved</string>
+    <string name="pengaturan_zrok_unset">Belum diisi</string>
+    <string name="dialog_zrok_title">Akun zrok</string>
+    <string name="zrok_token_placeholder">Token enable dari akun zrok</string>
+    <string name="zrok_token_keep_placeholder">Kosongkan untuk memakai token tersimpan</string>
+    <string name="zrok_name_placeholder">Nama alamat tetap, mis. mcpbase-hafe</string>
+    <string name="zrok_save_button">Simpan</string>
+    <string name="zrok_saved_snackbar">Akun zrok disimpan</string>
+    <string name="zrok_invalid_name_snackbar">Nama zrok hanya boleh huruf kecil, angka, dan tanda hubung (maks. 63 karakter).</string>
+</resources>
