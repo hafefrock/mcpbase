@@ -1,5 +1,6 @@
 package io.github.hafefrock.mcpbase.connector
 
+import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
@@ -8,8 +9,10 @@ import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
 import org.junit.Test
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class ExternalConnectorToolCacheStoreTest {
   private val descriptor =
     """{"contractVersion":1,"tools":[{"name":"list-notes","description":"Daftar catatan","inputSchema":{"type":"object"}}]}"""
