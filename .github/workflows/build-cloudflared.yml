@@ -1,0 +1,48 @@
+name: Bangun cloudflared untuk Android
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            goarch: arm64
+            goarm: ""
+            cc: aarch64-linux-android24-clang
+          - abi: armeabi-v7a
+            goarch: arm
+            goarm: "7"
+            cc: armv7a-linux-androideabi24-clang
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: cloudflare/cloudflared
+          path: cloudflared
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: cloudflared/go.mod
+
+      - name: Bangun
+        working-directory: cloudflared
+        env:
+          CGO_ENABLED: "1"
+          GOOS: android
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+        run: |
+          TOOLCHAIN="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC="$TOOLCHAIN/${{ matrix.cc }}"
+          mkdir -p ../out/${{ matrix.abi }}
+          go build -trimpath -ldflags "-s -w" -o ../out/${{ matrix.abi }}/libcloudflared.so ./cmd/cloudflared
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cloudflared-${{ matrix.abi }}
+          path: out/${{ matrix.abi }}/libcloudflared.so
+          if-no-files-found: error
