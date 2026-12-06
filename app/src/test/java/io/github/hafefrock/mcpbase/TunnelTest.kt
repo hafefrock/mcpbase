@@ -11,7 +11,6 @@ import io.github.hafefrock.mcpbase.tunnel.SshTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.TofuHostKeyVerifier
 import io.github.hafefrock.mcpbase.tunnel.TunnelRegistry
 import io.github.hafefrock.mcpbase.tunnel.TunnelState
-import io.github.hafefrock.mcpbase.tunnel.ZrokTunnelProvider
 import java.io.IOException
 import java.security.KeyPairGenerator
 import kotlinx.coroutines.CompletableDeferred
@@ -196,9 +195,8 @@ class TunnelTest {
     }
 
   @Test
-  fun `CloudflareTunnelProvider and ZrokTunnelProvider throw NotImplementedError`() = runBlocking {
+  fun `CloudflareTunnelProvider without configuration throws NotImplementedError`() = runBlocking {
     val cloudflare = CloudflareTunnelProvider()
-    val zrok = ZrokTunnelProvider()
 
     val cfStartThrew =
       try {
@@ -217,24 +215,6 @@ class TunnelTest {
         true
       }
     assertTrue(cfStopThrew)
-
-    val zrokStartThrew =
-      try {
-        zrok.start(8765)
-        false
-      } catch (_: NotImplementedError) {
-        true
-      }
-    assertTrue(zrokStartThrew)
-
-    val zrokStopThrew =
-      try {
-        zrok.stop()
-        false
-      } catch (_: NotImplementedError) {
-        true
-      }
-    assertTrue(zrokStopThrew)
   }
 
   @Test
