@@ -26,7 +26,10 @@ object SensitiveScreenGuard {
     listOf("livin", "brimo", "bca mobile", "m-bca", "bni mobile", "bsi mobile", "octo mobile", "jenius")
 
   private val sensitiveSegments =
-    setOf("authenticator", "authy", "bitwarden", "keepass", "1password", "lastpass", "dashlane", "duo")
+    setOf(
+      "authenticator", "authenticator2", "authy", "bitwarden", "keepass", "1password",
+      "lastpass", "dashlane", "duo",
+    )
 
   private val sensitiveLabels =
     listOf("authenticator", "password manager", "bitwarden", "1password", "lastpass", "keepass", "authy")
