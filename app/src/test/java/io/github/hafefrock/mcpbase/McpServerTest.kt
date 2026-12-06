@@ -403,6 +403,67 @@ class McpServerTest {
   }
 
   @Test
+  fun `tool result maps structured JSON and resource links into MCP response`() = testApplication {
+    val token = TokenGenerator.generate()
+    val authGate = BearerAndPathAuthGate(InMemoryTokenStore(token))
+    val logBuffer = RequestLogBuffer()
+    val connectorApp =
+      object : McpApp {
+        override val id = "connector"
+        override val name = "Connector"
+        override var isActive = true
+        override val tools =
+          listOf(
+            McpToolDefinition(
+              name = "report",
+              description = "Create a report link",
+              inputSchema = buildJsonObject { put("type", "object") },
+            )
+          )
+
+        override suspend fun callTool(toolName: String, arguments: JsonObject?): McpToolResult {
+          return McpToolResult(
+            content =
+              listOf(
+                McpToolContent(
+                  type = "resource_link",
+                  uri = "content://com.example.connector/reports/opaque-id",
+                  name = "report.pdf",
+                  mimeType = "application/pdf",
+                  sizeBytes = 1_024L,
+                )
+              ),
+            structuredContent = buildJsonObject { put("count", 1) },
+          )
+        }
+      }
+    application {
+      configureMcpModule(
+        authGate,
+        AppRegistry(listOf(connectorApp)),
+        logBuffer,
+      )
+    }
+
+    val response =
+      client.post("/mcp") {
+        header(HttpHeaders.Authorization, "Bearer $token")
+        contentType(ContentType.Application.Json)
+        setBody("""{"jsonrpc":"2.0","id":65,"method":"tools/call","params":{"name":"connector_report"}}""")
+      }
+    assertEquals(HttpStatusCode.OK, response.status)
+    val result = json.parseToJsonElement(response.bodyAsText()).jsonObject["result"]!!.jsonObject
+    val resourceLink = result["content"]!!.jsonArray.single().jsonObject
+    assertEquals("resource_link", resourceLink["type"]!!.jsonPrimitive.content)
+    assertEquals("content://com.example.connector/reports/opaque-id", resourceLink["uri"]!!.jsonPrimitive.content)
+    assertEquals("report.pdf", resourceLink["name"]!!.jsonPrimitive.content)
+    assertEquals("application/pdf", resourceLink["mimeType"]!!.jsonPrimitive.content)
+    assertEquals(1_024, resourceLink["size"]!!.jsonPrimitive.content.toInt())
+    assertFalse(resourceLink.containsKey("text"))
+    assertEquals(1, result["structuredContent"]!!.jsonObject["count"]!!.jsonPrimitive.content.toInt())
+  }
+
+  @Test
   fun `auth header valid and invalid returns 200 or 401 with WWW-Authenticate`() = testApplication {
     val env = createEnv()
     val validToken = env.tokenStore.getToken()!!

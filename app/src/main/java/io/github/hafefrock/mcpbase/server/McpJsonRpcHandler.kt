@@ -176,12 +176,21 @@ class McpJsonRpcHandler(
                   add(
                     buildJsonObject {
                       put("type", item.type)
-                      put("text", item.text)
+                      if (item.type == "resource_link") {
+                        item.uri?.let { put("uri", it) }
+                        item.name?.let { put("name", it) }
+                        item.mimeType?.let { put("mimeType", it) }
+                        item.description?.let { put("description", it) }
+                        item.sizeBytes?.let { put("size", it) }
+                      } else {
+                        put("text", item.text)
+                      }
                     }
                   )
                 }
               },
             )
+            dispatch.result.structuredContent?.let { put("structuredContent", it) }
             put("isError", dispatch.result.isError)
           }
         McpHttpReply.JsonReply(

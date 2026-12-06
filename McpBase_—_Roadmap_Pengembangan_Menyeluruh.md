@@ -144,54 +144,56 @@ Menetapkan kontrak resmi agar aplikasi Android lain dapat menyediakan tool ke Mc
 
 ### 2.1 Identitas dan discovery
 
-- [ ] Tetapkan action intent resmi, misalnya `com.hafefrock.mcpbase.MCP_TOOL_SERVICE`.
-- [ ] Tetapkan metadata manifest untuk:
+- [x] Tetapkan action intent resmi, misalnya `com.hafefrock.mcpbase.MCP_TOOL_SERVICE`.
+- [x] Tetapkan metadata manifest untuk:
   - connector ID;
   - nama aplikasi;
   - versi kontrak;
   - nama tampilan;
   - capability;
   - status membutuhkan persetujuan.
-- [ ] Tetapkan aturan package name dan connector ID.
-- [ ] Tentukan cara menangani ID duplikat.
+- [x] Tetapkan aturan package name dan connector ID.
+- [x] Tentukan cara menangani ID duplikat.
 
 ### 2.2 Bound service API
 
-- [ ] Tetapkan fungsi wajib `listTools()`.
-- [ ] Tetapkan fungsi wajib `callTool(toolName, arguments)`.
-- [ ] Tetapkan fungsi opsional `getStatus()` atau health check.
-- [ ] Tetapkan fungsi opsional untuk perubahan daftar tool.
-- [ ] Tentukan mekanisme callback atau invalidasi cache.
-- [ ] Tentukan lifecycle bind, unbind, reconnect, dan death recipient.
+- [x] Tetapkan fungsi wajib `listTools()`.
+- [x] Tetapkan fungsi wajib `callTool(toolName, arguments)`.
+- [x] Tetapkan fungsi opsional `getStatus()` atau health check.
+- [x] Tetapkan fungsi opsional untuk perubahan daftar tool.
+- [x] Tentukan mekanisme callback atau invalidasi cache.
+- [x] Tentukan lifecycle bind, unbind, reconnect, dan death recipient.
 
 ### 2.3 Format data
 
-- [ ] Gunakan format descriptor tool yang setara dengan format MCP.
-- [ ] Tetapkan schema JSON input.
-- [ ] Tetapkan format hasil teks, JSON, binary reference, dan error.
-- [ ] Tetapkan ukuran maksimum descriptor, argumen, dan hasil.
-- [ ] Tetapkan versi kontrak dan aturan backward compatibility.
-- [ ] Tetapkan encoding UTF-8 dan batas ukuran IPC.
+- [x] Gunakan format descriptor tool yang setara dengan format MCP.
+- [x] Tetapkan schema JSON input.
+- [x] Tetapkan format hasil teks, JSON, binary reference, dan error.
+- [x] Tetapkan ukuran maksimum descriptor, argumen, dan hasil.
+- [x] Tetapkan versi kontrak dan aturan backward compatibility.
+- [x] Tetapkan encoding UTF-8 dan batas ukuran IPC.
 
 ### 2.4 Keamanan kontrak
 
-- [ ] Tentukan apakah connector dibatasi signature-level permission.
-- [ ] Tentukan package allowlist untuk mode development dan production.
-- [ ] Verifikasi package name, signing certificate, dan versi aplikasi.
-- [ ] Jangan mempercayai metadata dari aplikasi yang tidak lolos verifikasi.
-- [ ] Tetapkan default semua connector baru dalam keadaan nonaktif.
+- [x] Tentukan apakah connector dibatasi signature-level permission.
+- [x] Tentukan package allowlist untuk mode development dan production.
+- [x] Verifikasi package name, signing certificate, dan versi aplikasi.
+- [x] Jangan mempercayai metadata dari aplikasi yang tidak lolos verifikasi.
+- [x] Tetapkan default semua connector baru dalam keadaan nonaktif.
 
 ### 2.5 Penamaan tool
 
-- [ ] Tetapkan format publik `<connector_id>_<tool_name>`.
-- [ ] Tolak connector ID yang mengandung separator reserved.
-- [ ] Normalisasi nama tool secara konsisten.
-- [ ] Tangani tool eksternal yang sudah memiliki prefix.
-- [ ] Tolak collision setelah nama publik dibentuk.
+- [x] Tetapkan format publik `<connector_id>_<tool_name>`.
+- [x] Tolak connector ID yang mengandung separator reserved.
+- [x] Normalisasi nama tool secara konsisten.
+- [x] Tangani tool eksternal yang sudah memiliki prefix.
+- [x] Tolak collision setelah nama publik dibentuk.
 
 ## Kriteria selesai
 
 Kontrak dapat diimplementasikan oleh aplikasi Android terpisah tanpa bergantung pada source internal McpBase, dan seluruh format error serta tool dapat dipetakan ke MCP.
+
+**Status Fase 2 (6 Desember 2026):** Kontrak AIDL v1, spesifikasi implementor eksternal, aturan identity/trust/versi/naming, validasi payload, pemetaan `structuredContent` dan `resource_link` ke respons MCP, serta test unit/integrasi telah ditambahkan. `:app:testDebugUnitTest` berhenti sebelum kompilasi karena Android SDK tidak tersedia. `:app:assembleDebug` juga belum dapat diverifikasi: toolchain JDK yang tersedia tidak memiliki Java compiler (`javac`). Jalankan kembali test dan build pada lingkungan yang memiliki Android SDK dan JDK lengkap. Discovery dan adapter runtime tetap menjadi Fase 3.
 
 ---
 

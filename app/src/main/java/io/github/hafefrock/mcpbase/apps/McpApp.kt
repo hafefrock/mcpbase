@@ -10,12 +10,18 @@ data class McpToolDefinition(
 
 data class McpToolContent(
   val type: String = "text",
-  val text: String,
+  val text: String = "",
+  val uri: String? = null,
+  val name: String? = null,
+  val mimeType: String? = null,
+  val description: String? = null,
+  val sizeBytes: Long? = null,
 )
 
 data class McpToolResult(
   val content: List<McpToolContent>,
   val isError: Boolean = false,
+  val structuredContent: JsonObject? = null,
 )
 
 data class McpAppSummary(
