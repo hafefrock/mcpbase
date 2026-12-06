@@ -22,8 +22,7 @@ class ClientSetupFormatterTest {
     assertTrue(claude.contains("Authorization: Bearer mb_testtoken9f3a"))
 
     val chatgpt = ClientSetupFormatter.format(ClientSetupPreset.CHATGPT, url, token)
-    assertTrue(chatgpt.contains("https://abc123.lhr.life/mcp/mb_testtoken9f3a"))
-    assertTrue(chatgpt.contains("No authentication"))
+    assertEquals("https://abc123.lhr.life/mcp/mb_testtoken9f3a", chatgpt)
 
     val gemini = ClientSetupFormatter.format(ClientSetupPreset.GEMINI, url, token)
     assertTrue(gemini.contains("https://abc123.lhr.life/mcp/mb_testtoken9f3a"))
