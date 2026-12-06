@@ -32,6 +32,14 @@ jobs:
         with:
           go-version-file: zrok/go.mod
 
+      - name: Siapkan placeholder UI untuk go:embed
+        working-directory: zrok
+        run: |
+          for d in agent/agentUi/dist ui/dist; do
+            mkdir -p "$d"
+            echo '<!doctype html><title>zrok2</title>' > "$d/index.html"
+          done
+
       - name: Bangun zrok2
         working-directory: zrok
         env:
