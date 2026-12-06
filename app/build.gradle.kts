@@ -70,9 +70,11 @@ android {
   }
   packaging {
     jniLibs {
-      // cloudflared dibundel sebagai libcloudflared.so dan dijalankan dari nativeLibraryDir.
+      // cloudflared dan zrok2 dibundel sebagai libcloudflared.so dan libzrok2.so, lalu dijalankan
+      // dari nativeLibraryDir. Keduanya program Go, jadi simbolnya tidak boleh dilepas.
       useLegacyPackaging = true
       keepDebugSymbols += "**/libcloudflared.so"
+      keepDebugSymbols += "**/libzrok2.so"
     }
     resources {
       excludes +=
