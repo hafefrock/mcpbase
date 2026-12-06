@@ -1,5 +1,6 @@
 package io.github.hafefrock.mcpbase.tunnel
 
+import java.net.URI
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,11 +39,12 @@ class ManualTunnelProvider(
   }
 
   private fun stateForUrl(url: String): TunnelState {
-    return if (url.isNotEmpty()) {
-      TunnelState.Running(url)
-    } else {
-      TunnelState.Error("URL publik manual belum diisi")
+    if (url.isEmpty()) return TunnelState.Error("URL publik manual belum diisi")
+    val parsed = runCatching { URI(url) }.getOrNull()
+    if (parsed?.scheme != "https" || parsed.host.isNullOrBlank()) {
+      return TunnelState.Error("URL tunnel manual harus memakai HTTPS")
     }
+    return TunnelState.Running(url)
   }
 
   companion object {

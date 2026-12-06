@@ -4,13 +4,14 @@ import android.text.InputType
 import android.view.accessibility.AccessibilityNodeInfo
 
 /**
- * Aturan penyamaran untuk tool Screen: hanya kolom sandi dan aplikasi bank.
- * Tambahkan nama yang terlewat di [bankSegments] atau [bankLabels].
+ * Aturan penyamaran untuk tool Screen: aplikasi finansial/credential dan field rahasia.
+ * Daftar ini sengaja konservatif agar operasi pada aplikasi biasa tetap dapat digunakan.
  */
 object SensitiveScreenGuard {
   const val PASSWORD_MASK = "[DISAMARKAN: kolom sandi]"
   const val BANK_MESSAGE = "Layar aplikasi bank disamarkan demi keamanan. Aksi ini ditolak."
   const val PASSWORD_INPUT_MESSAGE = "Kolom sandi tidak boleh diisi lewat AI. Aksi ini ditolak."
+  const val SENSITIVE_APP_MESSAGE = "Layar aplikasi sensitif disamarkan demi keamanan. Aksi ini ditolak."
 
   // Cocok jika salah satu segmen nama paket (dipisah titik) sama persis dengan isi daftar ini.
   private val bankSegments =
@@ -24,7 +25,18 @@ object SensitiveScreenGuard {
   private val bankLabels =
     listOf("livin", "brimo", "bca mobile", "m-bca", "bni mobile", "bsi mobile", "octo mobile", "jenius")
 
+  private val sensitiveSegments =
+    setOf("authenticator", "authy", "bitwarden", "keepass", "1password", "lastpass", "dashlane", "duo")
+
+  private val sensitiveLabels =
+    listOf("authenticator", "password manager", "bitwarden", "1password", "lastpass", "keepass", "authy")
+
   private val bankWord = Regex("\\bbank\\b")
+  private val sensitiveInputHint =
+    Regex(
+      "(?:^|[^a-z0-9])(?:otp|one[- ]time|verification|security|passcode|pin|cvv|cvc)(?:$|[^a-z0-9])",
+      RegexOption.IGNORE_CASE,
+    )
 
   fun isBankPackage(packageName: String?, label: String? = null): Boolean {
     val pkg = packageName?.trim()?.lowercase().orEmpty()
@@ -38,6 +50,14 @@ object SensitiveScreenGuard {
       if (bankLabels.any { name.contains(it) }) return true
     }
     return false
+  }
+
+  fun isSensitiveApp(packageName: String?, label: String? = null): Boolean {
+    if (isBankPackage(packageName, label)) return true
+    val pkg = packageName?.trim()?.lowercase().orEmpty()
+    if (pkg.split('.').any { it in sensitiveSegments }) return true
+    val name = label?.trim()?.lowercase().orEmpty()
+    return sensitiveLabels.any { name.contains(it) }
   }
 
   fun isPasswordInputType(inputType: Int): Boolean {
@@ -55,4 +75,25 @@ object SensitiveScreenGuard {
 
   fun isPasswordNode(node: AccessibilityNodeInfo): Boolean =
     node.isPassword || isPasswordInputType(node.inputType)
+
+  fun isSensitiveInputMetadata(
+    inputType: Int,
+    hintText: String?,
+    contentDescription: String?,
+    viewId: String?,
+  ): Boolean {
+    if (isPasswordInputType(inputType)) return true
+    return listOf(hintText, contentDescription, viewId).any { value ->
+      value?.let(sensitiveInputHint::containsMatchIn) == true
+    }
+  }
+
+  fun isSensitiveInputNode(node: AccessibilityNodeInfo): Boolean =
+    isPasswordNode(node) ||
+      isSensitiveInputMetadata(
+        inputType = node.inputType,
+        hintText = node.hintText?.toString(),
+        contentDescription = node.contentDescription?.toString(),
+        viewId = node.viewIdResourceName,
+      )
 }

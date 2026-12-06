@@ -195,6 +195,25 @@ class TunnelTest {
     }
 
   @Test
+  fun `ManualTunnelProvider rejects insecure or malformed public urls`() = runBlocking {
+    val prefs = InMemoryTunnelPreferencesStore()
+    val manual = ManualTunnelProvider(prefs)
+
+    manual.setManualUrl("http://insecure.example.com")
+    manual.start(8765)
+    assertEquals(
+      TunnelState.Error("URL tunnel manual harus memakai HTTPS"),
+      manual.state.value,
+    )
+
+    manual.setManualUrl("not-a-url")
+    assertEquals(
+      TunnelState.Error("URL tunnel manual harus memakai HTTPS"),
+      manual.state.value,
+    )
+  }
+
+  @Test
   fun `CloudflareTunnelProvider without configuration throws NotImplementedError`() = runBlocking {
     val cloudflare = CloudflareTunnelProvider()
 

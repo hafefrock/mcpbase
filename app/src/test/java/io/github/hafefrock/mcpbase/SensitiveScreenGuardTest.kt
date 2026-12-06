@@ -31,6 +31,14 @@ class SensitiveScreenGuardTest {
   }
 
   @Test
+  fun credentialAppsAreSensitive() {
+    assertTrue(SensitiveScreenGuard.isSensitiveApp("com.google.android.apps.authenticator2"))
+    assertTrue(SensitiveScreenGuard.isSensitiveApp("com.example.bitwarden"))
+    assertTrue(SensitiveScreenGuard.isSensitiveApp("com.example.app", "Password Manager"))
+    assertFalse(SensitiveScreenGuard.isSensitiveApp("com.android.chrome", "Chrome"))
+  }
+
+  @Test
   fun passwordInputTypesAreDetected() {
     assertTrue(
       SensitiveScreenGuard.isPasswordInputType(
@@ -53,5 +61,14 @@ class SensitiveScreenGuardTest {
         InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
       )
     )
+  }
+
+  @Test
+  fun sensitiveInputMetadataIsDetected() {
+    assertTrue(SensitiveScreenGuard.isSensitiveInputMetadata(InputType.TYPE_CLASS_TEXT, "OTP code", null, null))
+    assertTrue(SensitiveScreenGuard.isSensitiveInputMetadata(InputType.TYPE_CLASS_NUMBER, null, "CVV", null))
+    assertTrue(SensitiveScreenGuard.isSensitiveInputMetadata(InputType.TYPE_CLASS_NUMBER, null, null, "payment_pin"))
+    assertTrue(SensitiveScreenGuard.isSensitiveInputMetadata(InputType.TYPE_CLASS_TEXT, "verification code", null, null))
+    assertFalse(SensitiveScreenGuard.isSensitiveInputMetadata(InputType.TYPE_CLASS_TEXT, "Search", null, "search_box"))
   }
 }
