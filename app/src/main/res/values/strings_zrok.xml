@@ -1,4 +1,7 @@
 <resources>
+    <string name="pengaturan_zrok_account_label">Akun zrok</string>
+    <string name="pengaturan_zrok_summary_saved">%1$s · token tersimpan</string>
+    <string name="pengaturan_zrok_summary_missing">%1$s · token belum diisi</string>
     <string name="pengaturan_zrok_token_label">Token akun zrok</string>
     <string name="pengaturan_zrok_token_saved">Tersimpan</string>
     <string name="pengaturan_zrok_name_label">Nama reserved</string>

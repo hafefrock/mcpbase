@@ -230,28 +230,22 @@ fun PengaturanScreen(
                 color = colorScheme.outline,
                 modifier = Modifier.padding(horizontal = 16.dp),
               )
+              val zrokNameText =
+                uiState.zrokName.ifBlank { stringResource(R.string.pengaturan_zrok_unset) }
               SettingsRow(
-                title = stringResource(R.string.pengaturan_zrok_token_label),
+                title = stringResource(R.string.pengaturan_zrok_account_label),
                 trailingText =
-                  if (uiState.zrokHasToken) {
-                    stringResource(R.string.pengaturan_zrok_token_saved)
-                  } else {
-                    stringResource(R.string.pengaturan_zrok_unset)
-                  },
+                  stringResource(
+                    if (uiState.zrokHasToken) {
+                      R.string.pengaturan_zrok_summary_saved
+                    } else {
+                      R.string.pengaturan_zrok_summary_missing
+                    },
+                    zrokNameText,
+                  ),
                 trailingColor =
                   if (uiState.zrokHasToken) colorScheme.primary else colorScheme.onSurfaceVariant,
-                tag = "settings_zrok_token_row",
-                onClick = { showZrokDialog = true },
-              )
-              HorizontalDivider(
-                color = colorScheme.outline,
-                modifier = Modifier.padding(horizontal = 16.dp),
-              )
-              SettingsRow(
-                title = stringResource(R.string.pengaturan_zrok_name_label),
-                trailingText =
-                  uiState.zrokName.ifBlank { stringResource(R.string.pengaturan_zrok_unset) },
-                tag = "settings_zrok_name_row",
+                tag = "settings_zrok_account_row",
                 onClick = { showZrokDialog = true },
               )
             }
