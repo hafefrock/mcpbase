@@ -27,19 +27,7 @@ Prinsip:
 
 ---
 
-## Fase 1 — Rapikan Fondasi
-
-Tujuan: dasar yang bersih sebelum fitur besar.
-
-- [x] Port bawaan `8765` dapat diubah melalui parameter `serverPort` di `McpBaseContainer`; cara konfigurasinya dicatat di README.
-- [x] README diperbarui agar sesuai dengan kode aktual, termasuk daftar aplikasi MCP, contoh `NotesMcpApp`, penggunaan `./gradlew`, Quick Settings, permission, keamanan, dan konfigurasi port.
-- [x] Sisa kerangka AI Studio yang tidak digunakan dibersihkan: plugin `google-services`, Secrets Gradle Plugin, konfigurasi passthrough Google Services, dependency scaffolding Firebase/Credential Manager, serta `.env.example` dengan `GEMINI_API_KEY`.
-
-**Status:** selesai di branch `dev` pada commit `7650031`.
-
----
-
-## Fase 2 — Ketahanan Server
+## Fase 1 — Ketahanan Server
 
 Tujuan: satu aplikasi yang macet atau error tidak boleh merusak balasan server. Ini syarat sebelum aplikasi eksternal disambungkan.
 
@@ -53,25 +41,25 @@ Tujuan: satu aplikasi yang macet atau error tidak boleh merusak balasan server. 
 
 ---
 
-## Fase 3 — Konektor Aplikasi Eksternal (inti)
+## Fase 2 — Konektor Aplikasi Eksternal (inti)
 
 Tujuan: aplikasi lain tersambung ke McpBase lewat bound service, tanpa mengubah kode McpBase untuk tiap aplikasi.
 
-### 3.1 Persiapan di kode yang ada
+### 2.1 Persiapan di kode yang ada
 
 - [ ] Jadikan `McpApp.tools` dinamis supaya daftar tool bisa diperbarui.
 - [ ] Tambahkan `AppRegistry.unregister()`.
 - [ ] Kabarkan perubahan daftar tool ke klien melalui `listChanged`.
 - [ ] Hubungkan tombol "Tambah aplikasi" di tab Aplikasi.
 
-### 3.2 Kontrak "pintu"
+### 2.2 Kontrak "pintu"
 
 - [ ] Tetapkan nama aksi pengenal bersama, misalnya `com.hafefrock.mcpbase.TOOLS`.
 - [ ] Tetapkan dua fungsi wajib: `listTools()` dan `callTool(nama, argumen)`.
 - [ ] Tetapkan format data JSON yang sama dengan format tool MCP.
-- [ ] Gunakan format galat seragam dari Fase 2.
+- [ ] Gunakan format galat seragam dari Fase 1.
 
-### 3.3 Penyambung umum di McpBase
+### 2.3 Penyambung umum di McpBase
 
 - [ ] Buat `ExternalMcpApp` yang dapat dipakai ulang untuk setiap aplikasi eksternal.
 - [ ] Implementasikan penemuan otomatis melalui `PackageManager`.
@@ -80,7 +68,7 @@ Tujuan: aplikasi lain tersambung ke McpBase lewat bound service, tanpa mengubah 
 - [ ] Aplikasi baru muncul dalam keadaan mati dan aktif setelah pengguna menyalakan.
 - [ ] Tangani aplikasi yang mati, macet, atau tidak bisa dihidupkan.
 
-### 3.4 Aturan nama
+### 2.4 Aturan nama
 
 - [ ] Tentukan cara mencegah awalan ganda pada nama tool (`<id>_<nama tool>`).
 
@@ -88,7 +76,7 @@ Tujuan: aplikasi lain tersambung ke McpBase lewat bound service, tanpa mengubah 
 
 ---
 
-## Fase 4 — Paket Pemula untuk Aplikasi Baru
+## Fase 3 — Paket Pemula untuk Aplikasi Baru
 
 Tujuan: menyambungkan aplikasi berikutnya cukup dengan menyalin pola.
 
@@ -102,7 +90,7 @@ Tujuan: menyambungkan aplikasi berikutnya cukup dengan menyalin pola.
 
 ---
 
-## Fase 5 — Aplikasi Pertama
+## Fase 4 — Aplikasi Pertama
 
 Tujuan: membuktikan alur dengan aplikasi buatan sendiri yang sudah memiliki banyak tool.
 
@@ -110,13 +98,13 @@ Tujuan: membuktikan alur dengan aplikasi buatan sendiri yang sudah memiliki bany
 - [ ] Inventarisasi tool yang cocok menjadi tool MCP.
 - [ ] Buat bound service yang membungkus fungsi yang sudah ada tanpa mengubah isi fungsinya.
 - [ ] Uji dari AI: daftar tool, panggil tool, dan galat.
-- [ ] Catat tool yang berbahaya atau berat untuk Fase 6.
+- [ ] Catat tool yang berbahaya atau berat untuk Fase 5.
 
 **Selesai bila:** AI bisa memakai tool aplikasi tersebut lewat McpBase dari ujung ke ujung.
 
 ---
 
-## Fase 6 — Keamanan dan Kontrol
+## Fase 5 — Keamanan dan Kontrol
 
 Tujuan: aman walau aplikasi yang tersambung bertambah banyak.
 
@@ -133,7 +121,7 @@ Tujuan: aman walau aplikasi yang tersambung bertambah banyak.
 
 ---
 
-## Fase 7 — Pengalaman Pemakaian
+## Fase 6 — Pengalaman Pemakaian
 
 - [ ] Tampilkan status koneksi tiap aplikasi di tab Aplikasi.
 - [ ] Tampilkan daftar tool tiap aplikasi beserta tombol uji panggil.
@@ -141,7 +129,7 @@ Tujuan: aman walau aplikasi yang tersambung bertambah banyak.
 
 ---
 
-## Fase 8 — Uji dan Rilis
+## Fase 7 — Uji dan Rilis
 
 - [ ] Tambahkan unit test untuk registry dan penyambung umum.
 - [ ] Uji manual alur lengkap: AI → tunnel → McpBase → aplikasi.
@@ -169,19 +157,18 @@ Tujuan: aman walau aplikasi yang tersambung bertambah banyak.
 | Aplikasi target harus bisa dihidupkan | Bound service menghidupkan aplikasi saat dipanggil, tetapi pekerjaan berat bisa tertunda. |
 | Bentrok port | Port server dapat dikonfigurasi; aplikasi lain yang memiliki server sendiri harus memakai port berbeda. |
 | Aplikasi asing memakai pengenal yang sama | Diatasi dengan izin tanda tangan dan status awal mati. |
-| Waktu habis untuk tool lama | Batas waktu ditangani di Fase 2; mekanisme kemajuan masuk ide lanjutan. |
+| Waktu habis untuk tool lama | Batas waktu ditangani di Fase 1; mekanisme kemajuan masuk ide lanjutan. |
 | Izin luas di manifest | `MANAGE_EXTERNAL_STORAGE`, `QUERY_ALL_PACKAGES`, `WRITE_SETTINGS`, dan `PACKAGE_USAGE_STATS` perlu dijaga lewat saklar dan konfirmasi. |
-| Nama final pengenal pintu | Diputuskan di Fase 3.2. |
-| Repo aplikasi pertama | Diputuskan di Fase 5. |
+| Nama final pengenal pintu | Diputuskan di Fase 2.2. |
+| Repo aplikasi pertama | Diputuskan di Fase 4. |
 
 ---
 
 ## Urutan Pengerjaan yang Disarankan
 
-1. Fase 1 selesai.
-2. Fase 2 untuk ketahanan server.
-3. Fase 3 sebagai inti konektor.
-4. Fase 5 dikerjakan berdampingan dengan Fase 3 sebagai bahan uji.
-5. Fase 4 setelah polanya terbukti.
-6. Fase 6 sebelum menyambungkan aplikasi ketiga dan seterusnya.
-7. Fase 7 dan 8 menyusul.
+1. Fase 1 untuk ketahanan server.
+2. Fase 2 sebagai inti konektor.
+3. Fase 4 dikerjakan berdampingan dengan Fase 2 sebagai bahan uji.
+4. Fase 3 setelah polanya terbukti.
+5. Fase 5 sebelum menyambungkan aplikasi ketiga dan seterusnya.
+6. Fase 6 dan 7 menyusul.
